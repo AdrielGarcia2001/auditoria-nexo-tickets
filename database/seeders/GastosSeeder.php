@@ -27,11 +27,11 @@ class GastosSeeder extends Seeder
         $ticket = Ticket::first();
         if (! $ticket) {
             $ticket = Ticket::create([
-                'numero_orden' => 'DEMO-GASTOS',
+                'numero_orden' => 'SEED-GASTOS',
                 'clase_orden' => 'FSMA',
                 'fecha_entrada' => now()->toDateString(),
                 'prioridad' => '48 horas',
-                'texto_breve' => 'Ticket demo para control de gastos',
+                'texto_breve' => 'Ticket de ejemplo para control de gastos',
                 'estado_workflow' => Ticket::NUEVO,
             ]);
         }
