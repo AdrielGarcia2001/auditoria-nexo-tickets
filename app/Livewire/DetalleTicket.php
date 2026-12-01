@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Google\GoogleDriveService;
 use App\Services\Tickets\FlujoTicketService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -50,6 +51,21 @@ class DetalleTicket extends Component
     public string $edit_comentarios = '';
     public string $edit_lo_resolvio = '';
 
+    /** Opciones derivadas de los valores ya cargados en la BD (origen Excel). */
+    public const VALOR_OTRO = '__otro__';
+    /** @var array<int, string> */
+    public array $opcionesEstado = [];
+    /** @var array<int, string> */
+    public array $opcionesEstatus = [];
+    /** @var array<int, string> */
+    public array $sugerenciasResolvio = [];
+    /** @var array<int, string> */
+    public array $sugerenciasUbicacion = [];
+    /** @var array<int, string> */
+    public array $sugerenciasCalle = [];
+    public string $edit_estado_otro = '';
+    public string $edit_estatus_otro = '';
+
     // ====== insumos / consumibles ======
     public $articuloId = null;
     public int $cantidad = 1;
@@ -84,12 +100,52 @@ class DetalleTicket extends Component
         $this->edit_ubicacion = (string) ($t->ubicacion ?? '');
         $this->edit_calle = (string) ($t->calle ?? '');
         $this->edit_prioridad = (string) ($t->prioridad ?? '');
-        $this->edit_estado = (string) ($t->estado ?? '');
-        $this->edit_estatus = (string) ($t->estatus ?? '');
         $this->edit_comentarios = (string) ($t->comentarios ?? '');
         $this->edit_lo_resolvio = (string) ($t->lo_resolvio ?? '');
+
+        // El valor actual siempre se incluye para no perder datos del Excel.
+        $estadoActual = (string) ($t->estado ?? '');
+        $estatusActual = (string) ($t->estatus ?? '');
+        $this->opcionesEstado = $this->opcionesParaCampo('estado', $estadoActual);
+        $this->opcionesEstatus = $this->opcionesParaCampo('estatus', $estatusActual);
+        $this->sugerenciasResolvio = $this->valoresFrecuentes('lo_resolvio');
+        $this->sugerenciasUbicacion = $this->valoresFrecuentes('ubicacion');
+        $this->sugerenciasCalle = $this->valoresFrecuentes('calle');
+
+        $this->edit_estado = $estadoActual !== '' ? $estadoActual : '';
+        $this->edit_estatus = $estatusActual !== '' ? $estatusActual : '';
+        $this->edit_estado_otro = '';
+        $this->edit_estatus_otro = '';
         $this->mostrarEditar = true;
         $this->errorAccion = null;
+    }
+
+    /** Valores distintos de una columna, ordenados por frecuencia; el actual va primero si falta. */
+    private function opcionesParaCampo(string $campo, string $valorActual): array
+    {
+        $valores = $this->valoresFrecuentes($campo, 40);
+
+        if ($valorActual !== '' && ! in_array($valorActual, $valores, true)) {
+            array_unshift($valores, $valorActual);
+        }
+
+        return $valores;
+    }
+
+    /** @return array<int, string> */
+    private function valoresFrecuentes(string $campo, int $limite = 25): array
+    {
+        return Ticket::query()
+            ->select($campo, DB::raw('count(*) as total'))
+            ->whereNotNull($campo)
+            ->where($campo, '!=', '')
+            ->groupBy($campo)
+            ->orderByDesc('total')
+            ->limit($limite)
+            ->pluck($campo)
+            ->map(fn ($valor) => (string) $valor)
+            ->values()
+            ->all();
     }
 
     /** Guarda los cambios y registra el historial. */
@@ -103,7 +159,19 @@ class DetalleTicket extends Component
         $this->validate([
             'edit_texto_breve' => ['required', 'string', 'max:255'],
             'edit_prioridad' => ['required', 'string'],
+            'edit_estado_otro' => ['required_if:edit_estado,'.self::VALOR_OTRO, 'string', 'max:100'],
+            'edit_estatus_otro' => ['required_if:edit_estatus,'.self::VALOR_OTRO, 'string', 'max:100'],
+        ], [
+            'edit_estado_otro.required_if' => 'Escribí el nuevo estado.',
+            'edit_estatus_otro.required_if' => 'Escribí el nuevo estatus.',
         ]);
+
+        $estado = $this->edit_estado === self::VALOR_OTRO
+            ? trim($this->edit_estado_otro)
+            : $this->edit_estado;
+        $estatus = $this->edit_estatus === self::VALOR_OTRO
+            ? trim($this->edit_estatus_otro)
+            : $this->edit_estatus;
 
         $t = $this->ticket();
 
@@ -125,8 +193,8 @@ class DetalleTicket extends Component
             'ubicacion' => $this->edit_ubicacion !== '' ? $this->edit_ubicacion : null,
             'calle' => $this->edit_calle !== '' ? $this->edit_calle : null,
             'prioridad' => $this->edit_prioridad,
-            'estado' => $this->edit_estado !== '' ? $this->edit_estado : null,
-            'estatus' => $this->edit_estatus !== '' ? $this->edit_estatus : null,
+            'estado' => $estado !== '' ? $estado : null,
+            'estatus' => $estatus !== '' ? $estatus : null,
             'comentarios' => $this->edit_comentarios !== '' ? $this->edit_comentarios : null,
             'lo_resolvio' => $this->edit_lo_resolvio !== '' ? $this->edit_lo_resolvio : null,
         ]);

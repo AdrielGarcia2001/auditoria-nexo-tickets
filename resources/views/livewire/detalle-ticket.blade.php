@@ -318,11 +318,21 @@
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium text-slate-700">Ubicación</label>
-                        <input type="text" wire:model="edit_ubicacion" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <input type="text" wire:model="edit_ubicacion" list="sugerencias-ubicacion" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <datalist id="sugerencias-ubicacion">
+                            @foreach ($sugerenciasUbicacion as $sugerencia)
+                                <option value="{{ $sugerencia }}"></option>
+                            @endforeach
+                        </datalist>
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium text-slate-700">Calle</label>
-                        <input type="text" wire:model="edit_calle" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <input type="text" wire:model="edit_calle" list="sugerencias-calle" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <datalist id="sugerencias-calle">
+                            @foreach ($sugerenciasCalle as $sugerencia)
+                                <option value="{{ $sugerencia }}"></option>
+                            @endforeach
+                        </datalist>
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium text-slate-700">Prioridad</label>
@@ -336,15 +346,38 @@
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium text-slate-700">Estado (Excel)</label>
-                        <input type="text" wire:model="edit_estado" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <select wire:model.live="edit_estado" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @foreach ($opcionesEstado as $opcion)
+                                <option value="{{ $opcion }}">{{ $opcion }}</option>
+                            @endforeach
+                            <option value="{{ \App\Livewire\DetalleTicket::VALOR_OTRO }}">Otro… (escribir)</option>
+                        </select>
+                        @if ($edit_estado === \App\Livewire\DetalleTicket::VALOR_OTRO)
+                            <input type="text" wire:model="edit_estado_otro" placeholder="Nuevo estado" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @error('edit_estado_otro') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                        @endif
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium text-slate-700">Estatus</label>
-                        <input type="text" wire:model="edit_estatus" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <select wire:model.live="edit_estatus" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @foreach ($opcionesEstatus as $opcion)
+                                <option value="{{ $opcion }}">{{ $opcion }}</option>
+                            @endforeach
+                            <option value="{{ \App\Livewire\DetalleTicket::VALOR_OTRO }}">Otro… (escribir)</option>
+                        </select>
+                        @if ($edit_estatus === \App\Livewire\DetalleTicket::VALOR_OTRO)
+                            <input type="text" wire:model="edit_estatus_otro" placeholder="Nuevo estatus" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @error('edit_estatus_otro') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                        @endif
                     </div>
                     <div>
                         <label class="mb-1 block text-sm font-medium text-slate-700">Lo resolvió</label>
-                        <input type="text" wire:model="edit_lo_resolvio" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <input type="text" wire:model="edit_lo_resolvio" list="sugerencias-resolvio" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <datalist id="sugerencias-resolvio">
+                            @foreach ($sugerenciasResolvio as $sugerencia)
+                                <option value="{{ $sugerencia }}"></option>
+                            @endforeach
+                        </datalist>
                     </div>
                     <div class="sm:col-span-2">
                         <label class="mb-1 block text-sm font-medium text-slate-700">Resolución (Excel)</label>
