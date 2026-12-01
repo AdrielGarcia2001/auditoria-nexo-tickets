@@ -8,6 +8,82 @@
         <p class="text-sm text-slate-500">Comparación de gastos de pedidos y total de material consumido por mes, en porcentajes.</p>
     </div>
 
+    {{-- ALTA DE INSUMOS --}}
+    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <h2 class="font-semibold text-slate-900">➕ Nuevo insumo</h2>
+            <p class="text-xs text-slate-500">Cargá un insumo con su precio unitario para usarlo en los tickets.</p>
+
+            @if ($errors->any())
+                <div class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-200">
+                    <ul class="list-inside list-disc">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('gastos.insumos.store') }}" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                @csrf
+                <div class="sm:col-span-2">
+                    <label class="mb-1 block text-sm font-medium text-slate-700">Nombre del insumo</label>
+                    <input type="text" name="nombre_articulo" value="{{ old('nombre_articulo') }}" required maxlength="150"
+                           placeholder="Ej.: Focos LED 40W" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-slate-700">Código (opcional)</label>
+                    <input type="text" name="codigo" value="{{ old('codigo') }}" maxlength="50"
+                           placeholder="Ej.: FOC-40" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-slate-700">Precio unitario ($)</label>
+                    <input type="number" name="precio_unitario" value="{{ old('precio_unitario') }}" required min="0" step="0.01"
+                           placeholder="0.00" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-slate-700">Stock actual</label>
+                    <input type="number" name="stock_actual" value="{{ old('stock_actual', 0) }}" min="0" step="1"
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-slate-700">Stock mínimo</label>
+                    <input type="number" name="stock_minimo" value="{{ old('stock_minimo', 0) }}" min="0" step="1"
+                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div class="sm:col-span-2">
+                    <button class="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Cargar insumo</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <h2 class="font-semibold text-slate-900">📦 Insumos cargados</h2>
+            <div class="mt-3 max-h-80 overflow-auto">
+                <table class="min-w-full text-sm">
+                    <thead class="text-xs uppercase text-slate-400">
+                        <tr><th class="py-2 text-left">Insumo</th><th class="py-2 text-right">Precio</th><th class="py-2 text-right">Stock</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($insumos as $insumo)
+                            <tr>
+                                <td class="py-2 font-medium text-slate-700">
+                                    {{ $insumo->nombre_articulo }}
+                                    @if ($insumo->codigo) <span class="text-xs text-slate-400">({{ $insumo->codigo }})</span> @endif
+                                    @unless ($insumo->activo) <span class="text-xs text-red-500">· inactivo</span> @endunless
+                                </td>
+                                <td class="py-2 text-right text-slate-600">$ {{ number_format($insumo->precio_unitario, 2, ',', '.') }}</td>
+                                <td class="py-2 text-right text-slate-600">{{ $insumo->stock_actual }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="3" class="py-3 text-slate-400">Todavía no hay insumos cargados.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
     {{-- FILTRO DE MESES --}}
     <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
         <form method="GET" action="{{ route('gastos.index') }}" class="flex flex-wrap items-end gap-3">
