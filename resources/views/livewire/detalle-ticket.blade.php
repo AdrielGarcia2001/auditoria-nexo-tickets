@@ -146,8 +146,6 @@
                             'ÁREA DE EMPRESA' => $ticket->area_empresa,
                             'HOJA / FILA' => ($ticket->origen_hoja ? $ticket->origen_hoja.' · fila '.$ticket->fila_origen : null),
                             'RESOLUCIÓN' => $ticket->comentarios,
-                            'COMENTARIOS (EXCEL)' => $ticket->comentarios_extra,
-                            'FOTOS (EXCEL)' => $ticket->fotos_texto,
                         ];
                     @endphp
                     @foreach ($campos as $etiqueta => $valor)
@@ -247,7 +245,7 @@
                         </select>
                         <div class="flex gap-2">
                             <input type="number" wire:model="cantidad" min="1" value="1" class="w-20 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                            <button wire:click="registrarConsumible" wire:loading.attr="disabled" class="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">Registrar insumo</button>
+                            <button wire:click="registrarConsumible" wire:loading.attr="disabled" @disabled(! $articuloId) class="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50">Registrar insumo</button>
                         </div>
                         @error('articuloId') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
                         @error('cantidad') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
