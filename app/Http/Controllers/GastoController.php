@@ -75,6 +75,7 @@ class GastoController extends Controller
         usort($porArticulo, fn ($a, $b) => $b['gasto'] <=> $a['gasto']);
 
         $articulos = ArticuloInventario::where('activo', true)->orderBy('nombre_articulo')->get();
+        $insumos = ArticuloInventario::orderBy('nombre_articulo')->get();
 
         $dataGraficos = [
             'meses' => [
@@ -92,7 +93,42 @@ class GastoController extends Controller
 
         return view('gastos.index', compact(
             'mesesDisponibles', 'mesesSel', 'porMes', 'gastoTotalGeneral',
-            'porArticulo', 'articulos', 'dataGraficos'
+            'porArticulo', 'articulos', 'insumos', 'dataGraficos'
         ));
+    }
+
+    /** Alta de insumos con precio (admin y supervisor). */
+    public function storeArticulo(Request $request)
+    {
+        if (! $request->user()->isAdmin() && ! $request->user()->isSupervisor()) {
+            abort(403);
+        }
+
+        $datos = $request->validate([
+            'nombre_articulo' => ['required', 'string', 'max:150'],
+            'codigo' => ['nullable', 'string', 'max:50', 'unique:articulos_inventario,codigo'],
+            'precio_unitario' => ['required', 'numeric', 'min:0'],
+            'stock_actual' => ['nullable', 'integer', 'min:0'],
+            'stock_minimo' => ['nullable', 'integer', 'min:0'],
+        ], [
+            'nombre_articulo.required' => 'Ingresá el nombre del insumo.',
+            'codigo.unique' => 'Ese código ya está en uso.',
+            'precio_unitario.required' => 'Ingresá el precio unitario.',
+            'precio_unitario.numeric' => 'El precio debe ser un número.',
+            'precio_unitario.min' => 'El precio no puede ser negativo.',
+            'stock_actual.min' => 'El stock no puede ser negativo.',
+            'stock_minimo.min' => 'El stock mínimo no puede ser negativo.',
+        ]);
+
+        ArticuloInventario::create([
+            'nombre_articulo' => $datos['nombre_articulo'],
+            'codigo' => $datos['codigo'] !== '' ? $datos['codigo'] : null,
+            'precio_unitario' => $datos['precio_unitario'],
+            'stock_actual' => $datos['stock_actual'] ?? 0,
+            'stock_minimo' => $datos['stock_minimo'] ?? 0,
+            'activo' => true,
+        ]);
+
+        return back()->with('exito', "Insumo {$datos['nombre_articulo']} cargado al inventario.");
     }
 }

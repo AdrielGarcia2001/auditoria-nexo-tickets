@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
 
     // ====== control de gasto (admin y supervisor) ======
     Route::get('/gastos', [GastoController::class, 'index'])->name('gastos.index');
+    Route::post('/gastos/insumos', [GastoController::class, 'storeArticulo'])->name('gastos.insumos.store');
 
     // ====== mapa en vivo ======
     Route::view('/mapa', 'mapa.index')->name('mapa.index');
