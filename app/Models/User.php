@@ -42,9 +42,14 @@ class User extends Authenticatable
         return $this->activo;
     }
 
-    /** Si es true, al loguearse debe cambiar la contraseña obligatoriamente. */
+    /** Si es true, al loguearse debe cambiar la contraseña obligatoriamente.
+     *  El admin está exento: entra siempre con su contraseña vigente. */
     public function necesitaCambiarPassword(): bool
     {
+        if ($this->isAdmin()) {
+            return false;
+        }
+
         return ! $this->password_cambiado;
     }
 
