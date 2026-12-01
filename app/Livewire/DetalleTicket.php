@@ -373,6 +373,10 @@ class DetalleTicket extends Component
         $this->validate([
             'articuloId' => ['required', 'exists:articulos_inventario,id'],
             'cantidad' => ['required', 'integer', 'min:1'],
+        ], [
+            'articuloId.required' => 'Elegí un insumo antes de registrar.',
+            'articuloId.exists' => 'El insumo seleccionado ya no existe.',
+            'cantidad.min' => 'La cantidad debe ser al menos 1.',
         ]);
 
         $articulo = ArticuloInventario::findOrFail($this->articuloId);
