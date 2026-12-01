@@ -145,6 +145,9 @@
                             'AÑO' => $ticket->anio,
                             'ÁREA DE EMPRESA' => $ticket->area_empresa,
                             'HOJA / FILA' => ($ticket->origen_hoja ? $ticket->origen_hoja.' · fila '.$ticket->fila_origen : null),
+                            'RESOLUCIÓN' => $ticket->comentarios,
+                            'COMENTARIOS (EXCEL)' => $ticket->comentarios_extra,
+                            'FOTOS (EXCEL)' => $ticket->fotos_texto,
                         ];
                     @endphp
                     @foreach ($campos as $etiqueta => $valor)
@@ -163,14 +166,7 @@
                 </div>
             @endif
 
-            @if ($ticket->comentarios || $ticket->comentarios_extra || $ticket->fotos_texto)
-                <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-                    <h2 class="font-semibold text-slate-900">💬 Comentarios del Excel</h2>
-                    @if ($ticket->comentarios) <p class="mt-2 whitespace-pre-line text-sm text-slate-600">{{ $ticket->comentarios }}</p> @endif
-                    @if ($ticket->fotos_texto) <p class="mt-2 text-sm text-slate-500"><strong>Fotos:</strong> {{ $ticket->fotos_texto }}</p> @endif
-                    @if ($ticket->comentarios_extra) <p class="mt-2 text-sm text-slate-500"><strong>Comentarios:</strong> {{ $ticket->comentarios_extra }}</p> @endif
-                </div>
-            @endif
+
         </div>
 
         {{-- COLUMNA DERECHA --}}
@@ -259,9 +255,9 @@
                 </div>
             @endif
 
-            {{-- comentarios del sistema --}}
+            {{-- comentarios del equipo --}}
             <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-                <h2 class="font-semibold text-slate-900">💬 Comentarios</h2>
+                <h2 class="font-semibold text-slate-900">💬 Comentarios del equipo</h2>
                 <div class="mt-2 flex gap-2">
                     <input type="text" wire:model="nuevoComentario" wire:keydown.enter="agregarComentario" placeholder="Escribí un comentario…" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
                     <button wire:click="agregarComentario" class="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-700">➤</button>
@@ -353,7 +349,7 @@
                         <input type="text" wire:model="edit_lo_resolvio" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="mb-1 block text-sm font-medium text-slate-700">Comentarios</label>
+                        <label class="mb-1 block text-sm font-medium text-slate-700">Resolución (Excel)</label>
                         <textarea wire:model="edit_comentarios" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
                     </div>
                 </div>
