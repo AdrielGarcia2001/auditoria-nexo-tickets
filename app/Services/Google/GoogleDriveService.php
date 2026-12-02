@@ -157,8 +157,14 @@ class GoogleDriveService
         $cliente = new Client();
         $cliente->setClientId(config('google.client_id'));
         $cliente->setClientSecret(config('google.client_secret'));
-        $cliente->setRefreshToken($this->refreshTokenEfectivo());
         $cliente->setScopes([DriveService::DRIVE_FILE]);
+
+        // google/apiclient 2.x no tiene setRefreshToken(): se pasa dentro del access token
+        // y la librería solicita un access_token nuevo cuando lo necesita.
+        $refreshToken = $this->refreshTokenEfectivo();
+        if ($refreshToken) {
+            $cliente->setAccessToken(['refresh_token' => $refreshToken]);
+        }
 
         return $this->cliente = $cliente;
     }
