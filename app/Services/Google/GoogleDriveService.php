@@ -118,7 +118,8 @@ class GoogleDriveService
             ]);
 
             $subido = $drive->files->create($archivo, [
-                'data' => $rutaLocal,
+                // Google espera el contenido, no la ruta del archivo.
+                'data' => file_get_contents($rutaLocal),
                 'mimeType' => mime_content_type($rutaLocal) ?: 'image/jpeg',
                 'uploadType' => 'multipart',
                 'fields' => 'id, webViewLink',
@@ -159,11 +160,11 @@ class GoogleDriveService
         $cliente->setClientSecret(config('google.client_secret'));
         $cliente->setScopes([DriveService::DRIVE_FILE]);
 
-        // google/apiclient 2.x no tiene setRefreshToken(): se pasa dentro del access token
-        // y la librería solicita un access_token nuevo cuando lo necesita.
+        // google/apiclient 2.x no tiene setRefreshToken(): se canjea el refresh token
+        // por un access token completo (setAccessToken exige la clave access_token).
         $refreshToken = $this->refreshTokenEfectivo();
         if ($refreshToken) {
-            $cliente->setAccessToken(['refresh_token' => $refreshToken]);
+            $cliente->fetchAccessTokenWithRefreshToken($refreshToken);
         }
 
         return $this->cliente = $cliente;
