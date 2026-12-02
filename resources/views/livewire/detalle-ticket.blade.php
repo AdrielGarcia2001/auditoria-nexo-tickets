@@ -237,7 +237,7 @@
                         <p class="mt-2 text-sm text-slate-400">Sin insumos registrados.</p>
                     @endif
                     <div class="mt-3 space-y-2 border-t border-slate-100 pt-3">
-                        <select wire:model="articuloId" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <select wire:model.live="articuloId" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                             <option value="">— elegir insumo —</option>
                             @foreach ($articulos as $articulo)
                                 <option value="{{ $articulo->id }}">{{ $articulo->nombre_articulo }} (stock: {{ $articulo->stock_actual }})</option>

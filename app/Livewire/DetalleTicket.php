@@ -135,7 +135,13 @@ class DetalleTicket extends Component
     /** @return array<int, string> */
     private function valoresFrecuentes(string $campo, int $limite = 25): array
     {
-        return Ticket::query()
+        $consulta = Ticket::query();
+        $usuario = Auth::user();
+        if ($usuario) {
+            $consulta->porRol($usuario);
+        }
+
+        return $consulta
             ->select($campo, DB::raw('count(*) as total'))
             ->whereNotNull($campo)
             ->where($campo, '!=', '')
@@ -448,6 +454,11 @@ class DetalleTicket extends Component
         ]);
 
         $articulo = ArticuloInventario::findOrFail($this->articuloId);
+
+        if ($this->cantidad > $articulo->stock_actual) {
+            $this->addError('cantidad', "Stock insuficiente. Hay {$articulo->stock_actual} unidades disponibles.");
+            return;
+        }
 
         ConsumibleTicket::create([
             'ticket_id' => $this->ticketId,
