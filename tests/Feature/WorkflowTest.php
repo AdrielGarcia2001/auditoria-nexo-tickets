@@ -66,6 +66,8 @@ class WorkflowTest extends TestCase
         $sup = $this->supervisor();
         $ticket = $this->ticketNuevo();
         app(FlujoTicketService::class)->resolver($ticket, $sup);
+        // El cierre exige documentacion fotografica COMPLETA (marca el supervisor)
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_COMPLETA);
 
         app(FlujoTicketService::class)->cerrar($ticket->refresh(), $admin, 'cierre');
 

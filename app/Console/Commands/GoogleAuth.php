@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use Google\Client;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\File;
 
 /**
  * Obtiene el refresh_token de Google Drive (OAuth 2.0) para que el sistema
@@ -16,7 +16,7 @@ class GoogleAuth extends Command
 {
     protected $signature = 'google:auth';
 
-    protected $description = 'Obtiene y guarda el refresh_token de Google Drive (OAuth 2.0).';
+    protected $description = 'Obtiene el refresh_token de Google Drive (OAuth 2.0) y lo guarda cifrado en la base de datos.';
 
     public function handle(): int
     {
@@ -24,7 +24,7 @@ class GoogleAuth extends Command
         $clientSecret = config('google.client_secret');
 
         if (! $clientId || ! $clientSecret) {
-            $this->error('Faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en .env');
+            $this->error('Faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en el entorno.');
 
             return self::FAILURE;
         }
@@ -53,16 +53,34 @@ class GoogleAuth extends Command
             return self::FAILURE;
         }
 
+        $email = $this->ask('Email del usuario admin/supervisor al que asociar el token');
+
+        if (! $email) {
+            $this->error('No se ingresó ningún email.');
+
+            return self::FAILURE;
+        }
+
+        $usuario = User::where('email', $email)
+            ->whereIn('role', [User::ROLE_ADMIN, User::ROLE_SUPERVISOR])
+            ->first();
+
+        if (! $usuario) {
+            $this->error('No se encontró un admin o supervisor con ese email.');
+
+            return self::FAILURE;
+        }
+
         try {
             $token = $client->fetchAccessTokenWithAuthCode(trim($code));
         } catch (\Throwable $e) {
-            $this->error('Error al canjear el código: '.$e->getMessage());
+            $this->error('Error al canjear el código.');
 
             return self::FAILURE;
         }
 
         if (isset($token['error'])) {
-            $this->error('Error de Google: '.($token['error_description'] ?? $token['error']));
+            $this->error('Error de Google al canjear el código.');
 
             return self::FAILURE;
         }
@@ -75,22 +93,13 @@ class GoogleAuth extends Command
             return self::FAILURE;
         }
 
-        // guarda en .env
-        $envPath = base_path('.env');
-        $contenido = File::get($envPath);
+        // Guarda cifrado en BD (el cast 'encrypted' del modelo se encarga del cifrado)
+        $usuario->google_refresh_token = $refreshToken;
+        $usuario->save();
 
-        if (str_contains($contenido, 'GOOGLE_REFRESH_TOKEN=')) {
-            $contenido = preg_replace('/^GOOGLE_REFRESH_TOKEN=.*/m', 'GOOGLE_REFRESH_TOKEN='.$refreshToken, $contenido);
-        } else {
-            $contenido .= "\nGOOGLE_REFRESH_TOKEN=".$refreshToken."\n";
-        }
-
-        File::put($envPath, $contenido);
-
-        $this->info('✅ refresh_token guardado en .env');
-        $this->line('GOOGLE_REFRESH_TOKEN='.$refreshToken);
+        $this->info('✅ refresh_token guardado cifrado en la base de datos para el usuario '.$usuario->email);
         $this->newLine();
-        $this->comment('Ejecutá `php artisan config:clear` para aplicar los cambios.');
+        $this->comment('El token no se muestra ni se almacena en .env.');
 
         return self::SUCCESS;
     }

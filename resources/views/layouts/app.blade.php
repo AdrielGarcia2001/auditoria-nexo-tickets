@@ -4,6 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @auth
+        {{-- Contexto offline (C9): propietario y vigencia maxima de la autorizacion offline.
+             Vigencia: 24 horas desde este render online (revalidacion al sincronizar). --}}
+        <script>
+            window.__nexoUserId = {{ auth()->id() }};
+            window.__nexoOfflineValidUntil = @json(now()->addHours(24)->toIso8601String());
+        </script>
+    @endauth
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icon-192.png">
@@ -38,7 +46,7 @@
                             {{ auth()->user()->name }}
                             <span class="ml-1 rounded-full bg-slate-700 px-2 py-0.5 text-xs uppercase">{{ auth()->user()->role }}</span>
                         </span>
-                        <form method="POST" action="{{ route('logout') }}">
+                        <form id="form-logout" method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button class="rounded-md bg-slate-800 px-3 py-1.5 text-slate-200 hover:bg-slate-700">Salir</button>
                         </form>
@@ -83,6 +91,22 @@
                 navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('SW no registrado', e));
             });
         }
+
+        // Al cerrar sesion: purgar primero los datos offline del usuario
+        // actual para que otro usuario en este dispositivo no los recupere.
+        // (No se toca ninguna suscripcion push: sesion y push son conceptos distintos.)
+        const formLogout = document.getElementById('form-logout');
+        formLogout?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                if (window.nexoOffline?.cerrarSesionLocal) {
+                    await window.nexoOffline.cerrarSesionLocal();
+                }
+            } catch (err) {
+                console.warn('No se pudo purgar la cola offline al cerrar sesion', err);
+            }
+            formLogout.submit();
+        });
     </script>
 </body>
 </html>

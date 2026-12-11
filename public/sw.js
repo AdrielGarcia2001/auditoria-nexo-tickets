@@ -1,16 +1,24 @@
 /**
- * Service Worker PWA - Auditoria de Tickets Nexo
+ * Service Worker PWA - SIGO-NEXO (v2, seguridad C9)
  *
- * - App shell cacheada: la app abre sin internet (offline)
- * - Cola offline (Background Sync): check-ins, fotos y comentarios
- *   se guardan en IndexedDB y se sincronizan al volver la señal.
- * - Tiles de OpenStreetMap con cache runtime (mapa offline).
+ * - Solo se cachean recursos estaticos publicos (offline.html, manifiesto,
+ *   iconos, assets de /build con hash y tiles de OpenStreetMap).
+ * - Las navegaciones NUNCA se cachean: las paginas son autenticadas/privadas
+ *   y no deben quedar en una cache compartida entre usuarios. Sin red se
+ *   sirve /offline.html (pagina publica sin datos).
+ * - El evento de Background Sync NO reproduce solicitudes: solo avisa a las
+ *   paginas abiertas para que sincronicen la cola en su contexto de sesion
+ *   (con verificacion de propietario en resources/js/offline.js).
+ * - Al activar se eliminan las caches legadas (nexo-v1), que podian contener
+ *   paginas autenticadas cacheadas por la version anterior.
  */
 
-const VERSION = 'nexo-v1';
+const VERSION = 'nexo-v2';
+const TILES_CACHE = 'nexo-tiles-v1';
+const CACHES_VIGENTES = [VERSION, TILES_CACHE];
+
 const APP_SHELL = [
-    '/',
-    '/dashboard',
+    '/offline.html',
     '/manifest.json',
     '/icon-192.png',
     '/icon-512.png',
@@ -27,11 +35,14 @@ self.addEventListener('install', (event) => {
     );
 });
 
+// =========================================================
+//  ACTIVACION: limpiar caches legadas (incluye nexo-v1)
+// =========================================================
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(
-                keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))
+                keys.filter((k) => !CACHES_VIGENTES.includes(k)).map((k) => caches.delete(k))
             ))
             .then(() => self.clients.claim())
     );
@@ -43,18 +54,23 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
 
-    // solo GET; los POST (livewire /api) se manejan aparte
+    // solo GET; las respuestas privadas/API usan la red normalmente
     if (event.request.method !== 'GET') {
         return;
     }
 
-    // --- tiles de OpenStreetMap: cache primero (mapa offline) ---
+    // Nunca interceptar pedidos con credenciales explicitas a otros origenes
+    if (url.origin !== self.location.origin && !url.hostname.endsWith('.tile.openstreetmap.org')) {
+        return;
+    }
+
+    // --- tiles de OpenStreetMap: cache primero (mapa offline, datos publicos) ---
     if (url.hostname.endsWith('.tile.openstreetmap.org')) {
         event.respondWith(
-            caches.match(event.request).then((hit) =>
+            caches.match(event.request, { cacheName: TILES_CACHE }).then((hit) =>
                 hit || fetch(event.request).then((resp) => {
                     const copy = resp.clone();
-                    caches.open(VERSION).then((c) => c.put(event.request, copy));
+                    caches.open(TILES_CACHE).then((c) => c.put(event.request, copy));
                     return resp;
                 })
             )
@@ -62,26 +78,18 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // --- paginas: red primero, luego cache (para abrir sin internet) ---
+    // --- navegaciones: red primero y SIN cachear (contenido privado) ---
     if (event.request.mode === 'navigate') {
         event.respondWith(
-            fetch(event.request)
-                .then((resp) => {
-                    const copy = resp.clone();
-                    caches.open(VERSION).then((c) => c.put(event.request, copy));
-                    return resp;
-                })
-                .catch(() =>
-                    caches.match(event.request).then((hit) => hit || caches.match('/dashboard'))
-                )
+            fetch(event.request).catch(() => caches.match('/offline.html'))
         );
         return;
     }
 
-    // --- assets de vite: cache primero ---
+    // --- assets de vite (publicos, con hash en el nombre): cache primero ---
     if (url.pathname.startsWith('/build/') || url.pathname.startsWith('/assets/')) {
         event.respondWith(
-            caches.match(event.request).then((hit) =>
+            caches.match(event.request, { cacheName: VERSION }).then((hit) =>
                 hit || fetch(event.request).then((resp) => {
                     const copy = resp.clone();
                     caches.open(VERSION).then((c) => c.put(event.request, copy));
@@ -90,65 +98,39 @@ self.addEventListener('fetch', (event) => {
             )
         );
     }
+
+    // el resto (incluidas respuestas autenticadas /gps/*, /livewire/*):
+    // sin respondWith -> comportamiento de red del navegador, sin cache
 });
 
 // =========================================================
-//  BACKGROUND SYNC: sincroniza la cola offline al volver la red
+//  BACKGROUND SYNC: solo avisar a las paginas; la reproduccion
+//  ocurre en el contexto de la sesion (offline.js, con owner_id)
 // =========================================================
 self.addEventListener('sync', (event) => {
-    if (event.tag === 'nexo-sync') {
-        event.waitUntil(sincronizarCola());
+    if (event.tag !== 'nexo-sync') {
+        return;
     }
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+            .then((clients) => clients.forEach((client) =>
+                client.postMessage({ type: 'NEXO_SYNC', tag: event.tag })
+            ))
+    );
 });
 
-async function sincronizarCola() {
-    const db = await abrirDb();
-    const cola = await leerTodo(db, 'cola_offline');
-
-    for (const item of cola) {
-        try {
-            const resp = await fetch(item.url, {
-                method: item.method || 'POST',
-                headers: item.headers || {},
-                body: item.body || null,
-            });
-            if (resp.ok) {
-                await borrar(db, item.id);
-            }
-        } catch (e) {
-            // sigue sin red: se reintenta en el proximo sync
-        }
+// =========================================================
+//  PURGA al cerrar sesion (la invoca offline.js via postMessage)
+// =========================================================
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'NEXO_PURGE_PRIVATE') {
+        event.waitUntil(
+            caches.keys().then((keys) => Promise.all(
+                keys
+                    .filter((k) => !CACHES_VIGENTES.includes(k))
+                    .map((k) => caches.delete(k))
+            ))
+        );
     }
-}
-
-function abrirDb() {
-    return new Promise((resolve, reject) => {
-        const req = indexedDB.open('nexo-offline', 1);
-        req.onupgradeneeded = () => {
-            const db = req.result;
-            if (!db.objectStoreNames.contains('cola_offline')) {
-                db.createObjectStore('cola_offline', { keyPath: 'id', autoIncrement: true });
-            }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-    });
-}
-
-function leerTodo(db, store) {
-    return new Promise((resolve, reject) => {
-        const tx = db.transaction(store, 'readonly');
-        const req = tx.objectStore(store).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-    });
-}
-
-function borrar(db, id) {
-    return new Promise((resolve, reject) => {
-        const tx = db.transaction('cola_offline', 'readwrite');
-        tx.objectStore('cola_offline').delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-    });
-}
+});

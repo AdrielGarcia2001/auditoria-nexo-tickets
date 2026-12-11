@@ -107,14 +107,26 @@
                     ).join('');
                 }
 
-                // tiempo real via Reverb
-                if (window.Echo) {
-                    window.Echo.channel('mapa.vivo')
+                // tiempo real via Reverb: canales privados segun el rol del usuario
+                // (admin: global; supervisor: sus tecnicos asignados + propio; tecnico: solo propio)
+                function suscribirMapa(canal) {
+                    window.Echo.private(canal)
                         .listen('.posicion.nueva', (e) => {
                             ponerMarcador(e);
                             // refresca lista simple
                             fetch('/gps/posiciones').then((r) => r.json()).then(actualizarLista).catch(() => {});
                         });
+                }
+
+                if (window.Echo) {
+                    @if (auth()->user()?->isAdmin())
+                        suscribirMapa('mapa.vivo.admin');
+                    @elseif (auth()->user()?->isSupervisor())
+                        suscribirMapa('mapa.vivo.supervisor.{{ auth()->id() }}');
+                        suscribirMapa('mapa.vivo.user.{{ auth()->id() }}');
+                    @elseif (auth()->user()?->isTecnico())
+                        suscribirMapa('mapa.vivo.user.{{ auth()->id() }}');
+                    @endif
                 }
 
                 // helpers GPS

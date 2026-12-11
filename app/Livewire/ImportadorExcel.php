@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\ImportacionExcel;
 use App\Models\Ticket;
 use App\Services\Importacion\ImportadorTickets;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -50,6 +51,11 @@ class ImportadorExcel extends Component
     public bool $importando = false;
 
     private const MAX_PREVIEW = 100;
+
+    public function mount(): void
+    {
+        Gate::authorize('import', ImportacionExcel::class);
+    }
 
     protected function rules(): array
     {
@@ -121,17 +127,10 @@ class ImportadorExcel extends Component
             return;
         }
 
-        $rutaDatos = $this->rutaDatos();
-
-        if (! is_file($rutaDatos)) {
-            $this->addError('archivo', 'La vista previa expiró. Subí el archivo de nuevo.');
-            return;
-        }
-
         $this->importando = true;
 
         try {
-            $datos = json_decode((string) file_get_contents($rutaDatos), true) ?: [];
+            $datos = $this->leerDatosPreview();
             $filas = $datos['filas'] ?? [];
 
             // clasificar: nuevos | modificados (con cambios) | sin cambios
@@ -196,7 +195,7 @@ class ImportadorExcel extends Component
             $this->resultado = $resultado;
             unset($resultado);
 
-            @unlink($rutaDatos);
+            @unlink($this->rutaDatos());
         } catch (\Throwable $e) {
             report($e);
             $this->addError('archivo', 'Error al importar: '.$e->getMessage());
@@ -208,7 +207,13 @@ class ImportadorExcel extends Component
     public function reiniciar(): void
     {
         if ($this->tokenPreview) {
-            @unlink($this->rutaDatos());
+            try {
+                $this->leerDatosPreview();
+                @unlink($this->rutaDatos());
+            } catch (\Throwable $e) {
+                $this->addError('archivo', $e->getMessage());
+                return;
+            }
         }
 
         $this->reset(['archivo', 'hojas', 'hojaSeleccionada', 'columnas', 'filas',
@@ -266,7 +271,11 @@ class ImportadorExcel extends Component
         }
         file_put_contents(
             $this->rutaDatos(),
-            json_encode(['filas' => $parseo['filas'], 'hoja' => $this->hojaSeleccionada], JSON_UNESCAPED_UNICODE)
+            json_encode([
+                'filas' => $parseo['filas'],
+                'hoja' => $this->hojaSeleccionada,
+                'usuario_id' => auth()->id(),
+            ], JSON_UNESCAPED_UNICODE)
         );
 
         $this->limpiarPreviewsViejos();
@@ -279,6 +288,30 @@ class ImportadorExcel extends Component
         }
 
         return storage_path('app/imports/'.$this->tokenPreview.'.json');
+    }
+
+    /** Lee el archivo de preview verificando que pertenece al usuario autenticado. */
+    private function leerDatosPreview(): array
+    {
+        $token = $this->tokenPreview ?? '';
+
+        if (! preg_match('~^[a-f0-9]{32}$~', $token)) {
+            throw new \InvalidArgumentException('Token de vista previa inválido.');
+        }
+
+        $ruta = storage_path('app/imports/'.$token.'.json');
+
+        if (! is_file($ruta)) {
+            throw new \InvalidArgumentException('Vista previa no encontrada.');
+        }
+
+        $contenido = json_decode((string) file_get_contents($ruta), true) ?? [];
+
+        if (! isset($contenido['usuario_id']) || (int) $contenido['usuario_id'] !== auth()->id()) {
+            throw new \InvalidArgumentException('No tenés permiso para acceder a esta vista previa.');
+        }
+
+        return $contenido;
     }
 
     private function resetArchivo(): void

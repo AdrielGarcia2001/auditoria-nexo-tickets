@@ -12,7 +12,7 @@ return [
 
     'client_id' => env('GOOGLE_CLIENT_ID'),
     'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-    'refresh_token' => env('GOOGLE_REFRESH_TOKEN'),
+    'refresh_token' => null,
 
     // carpeta raiz donde se crean las carpetas de cada ticket (opcional)
     'parent_folder_id' => env('GOOGLE_PARENT_FOLDER_ID'),

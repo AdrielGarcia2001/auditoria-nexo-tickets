@@ -7,6 +7,7 @@ use App\Models\SupervisorZona;
 use App\Models\User;
 use App\Models\Zona;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
@@ -18,6 +19,8 @@ class UsuariosController extends Controller
 {
     public function index()
     {
+        Gate::authorize('viewAny', User::class);
+
         $usuarios = User::orderByDesc('role')->orderBy('name')->get();
 
         return view('usuarios.index', ['usuarios' => $usuarios]);
@@ -25,15 +28,19 @@ class UsuariosController extends Controller
 
     public function crear()
     {
+        Gate::authorize('create', User::class);
+
         return view('usuarios.crear');
     }
 
     public function store(Request $request)
     {
+        Gate::authorize('create', User::class);
+
         $datos = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role' => ['required', 'in:admin,supervisor,tecnico'],
+            'role' => ['required', 'in:admin,supervisor,tecnico,auditor'],
             'area' => ['nullable', 'in:mantenimiento,limpieza'],
             'telefono' => ['nullable', 'string', 'max:40'],
         ]);
@@ -56,6 +63,8 @@ class UsuariosController extends Controller
 
     public function alternarActivo(User $user)
     {
+        Gate::authorize('alternarActivo', User::class);
+
         if ($user->id === auth()->id()) {
             return back()->with('error', 'No podés desactivar tu propia cuenta.');
         }
@@ -71,6 +80,8 @@ class UsuariosController extends Controller
 
     public function zonas(User $user)
     {
+        Gate::authorize('zonas', User::class);
+
         if (! $user->isSupervisor()) {
             return back()->with('error', 'Solo se pueden asignar zonas a supervisores.');
         }
@@ -86,6 +97,8 @@ class UsuariosController extends Controller
 
     public function zonasStore(Request $request, User $user)
     {
+        Gate::authorize('zonas', User::class);
+
         if (! $user->isSupervisor()) {
             return back()->with('error', 'Solo se pueden asignar zonas a supervisores.');
         }

@@ -10,15 +10,16 @@ use Google\Service\Drive\DriveFile;
 /**
  * Carpetas y fotos en Google Drive.
  *
- * Requiere en .env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
- * GOOGLE_REFRESH_TOKEN (y opcional GOOGLE_PARENT_FOLDER_ID).
+ * Requiere GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en el entorno,
+ * y un refresh_token cifrado en la base de datos del usuario
+ * autenticado (admin o supervisor).
  * Sin configurar, el sistema funciona igual (drive_folder_url queda vacio).
  */
 class GoogleDriveService
 {
     private ?Client $cliente = null;
 
-    /** Refresh token efectivo: primero el del usuario autenticado (admin/supervisor), luego .env. */
+    /** Refresh token efectivo: solo el del usuario autenticado (admin/supervisor), cifrado en BD. */
     public function refreshTokenEfectivo(): ?string
     {
         try {
@@ -27,10 +28,10 @@ class GoogleDriveService
                 return $user->google_refresh_token;
             }
         } catch (\Throwable $e) {
-            // sin contexto de request (CLI): usar .env
+            // sin contexto de request (CLI) o error de descifrado: no usar token
         }
 
-        return config('google.refresh_token');
+        return null;
     }
 
     public function estaConfigurado(): bool

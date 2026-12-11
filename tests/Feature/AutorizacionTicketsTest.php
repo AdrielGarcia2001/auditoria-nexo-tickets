@@ -112,7 +112,9 @@ class AutorizacionTicketsTest extends TestCase
         $sitio = Sitio::create(['nombre' => 'Sitio', 'zona_id' => $zona->id]);
         $ticket = $this->ticket($sitio, 'T-ROL');
 
-        $this->actingAs($this->user('auditor'))
+        // 'auditor' ya es un rol legitimo con lectura global; el rol
+        // desconocido de ejemplo pasa a ser 'rol_raro'.
+        $this->actingAs($this->user('rol_raro'))
             ->get(route('tickets.show', $ticket))
             ->assertForbidden();
     }

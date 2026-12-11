@@ -9,12 +9,14 @@ class TicketPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isSupervisor() || $user->isTecnico();
+        return $user->isAdmin() || $user->isSupervisor() || $user->isTecnico() || $user->isAuditor();
     }
 
     public function view(User $user, Ticket $ticket): bool
     {
-        if ($user->isAdmin()) {
+        if ($user->isAdmin() || $user->isAuditor()) {
+            // Auditor: lectura global del ambito actual (Formosa).
+            // Preparado para acotar por provincia en el futuro si se decide.
             return true;
         }
 
@@ -58,13 +60,43 @@ class TicketPolicy
 
     public function comment(User $user, Ticket $ticket): bool
     {
+        // El Auditor es de solo lectura operativa: no comenta tickets.
+        if ($user->isAuditor()) {
+            return false;
+        }
+
         return $this->view($user, $ticket);
+    }
+
+    public function viewAuditorias(User $user, Ticket $ticket): bool
+    {
+        if ($user->isAdmin() || $user->isAuditor()) {
+            return true;
+        }
+
+        return $user->isSupervisor() && $this->view($user, $ticket);
+    }
+
+    public function createAuditoria(User $user, Ticket $ticket): bool
+    {
+        return $user->isAuditor() && $this->view($user, $ticket);
+    }
+
+    /**
+     * Marcar la documentacion fotografica: SOLO el supervisor del ticket.
+     * El administrador no la marca en lugar del supervisor; tecnico y
+     * auditor tampoco (el auditor solo consulta).
+     */
+    public function markDocumentation(User $user, Ticket $ticket): bool
+    {
+        return $user->isSupervisor() && $this->view($user, $ticket);
     }
 
     public function uploadPhoto(User $user, Ticket $ticket): bool
     {
         return $user->isTecnico() && $ticket->tecnicos()->whereKey($user->id)->exists();
     }
+
 
     public function close(User $user, Ticket $ticket): bool
     {

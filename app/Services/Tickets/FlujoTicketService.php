@@ -8,13 +8,15 @@ use App\Models\TicketHistorial;
 use App\Models\User;
 use App\Services\Google\GoogleDriveService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Transiciones de estado del ticket (unicas fuentes de verdad del workflow):
  *
  *   Supervisor:  Nuevo     -> Resuelto   (solo si esta Nuevo)
- *   Admin:       Resuelto  -> Cerrado
+ *   Admin:       Resuelto  -> Cerrado    (solo con documentacion fotografica COMPLETA)
  *   Admin:       Resuelto  -> Nuevo      (reabrir; puede cambiar preventivo -> correctivo)
+ *   Supervisor de la zona: marca la documentacion fotografica COMPLETA/PENDIENTE
  */
 class FlujoTicketService
 {
@@ -36,6 +38,15 @@ class FlujoTicketService
             throw new \LogicException('El ticket debe estar en estado Nuevo para poder resolverlo.');
         }
 
+        // Snapshot historico de tecnicos asignados AL MOMENTO de resolver
+        // (ids y nombres tal cual estan ahora; cambios posteriores no lo alteran).
+        // resuelto_por sigue siendo quien ejecuta la accion (supervisor/admin).
+        $tecnicosResolutores = $ticket->tecnicos()
+            ->get(['users.id', 'users.name'])
+            ->map(fn ($t) => ['id' => $t->id, 'nombre' => $t->name])
+            ->values()
+            ->all();
+
         $ticket->estado_workflow = Ticket::RESUELTO;
         $ticket->resuelto_por = $user->id;
         $ticket->resuelto_at = now();
@@ -46,25 +57,30 @@ class FlujoTicketService
             $ticket->drive_folder_url = $urlCarpeta;
         }
 
-        $ticket->save();
+        DB::transaction(function () use ($ticket, $user, $comentario, $urlCarpeta, $tecnicosResolutores) {
+            $ticket->save();
 
-        if ($comentario) {
-            TicketComentario::create([
+            if ($comentario) {
+                TicketComentario::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id' => $user->id,
+                    'tipo' => 'resolucion',
+                    'texto' => $comentario,
+                ]);
+            }
+
+            TicketHistorial::create([
                 'ticket_id' => $ticket->id,
                 'user_id' => $user->id,
-                'tipo' => 'resolucion',
-                'texto' => $comentario,
+                'accion' => 'resuelto',
+                'desde' => Ticket::NUEVO,
+                'hasta' => Ticket::RESUELTO,
+                'detalles' => [
+                    'carpeta_drive' => $urlCarpeta,
+                    'tecnicos_resolutores' => $tecnicosResolutores,
+                ],
             ]);
-        }
-
-        TicketHistorial::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => $user->id,
-            'accion' => 'resuelto',
-            'desde' => Ticket::NUEVO,
-            'hasta' => Ticket::RESUELTO,
-            'detalles' => ['carpeta_drive' => $urlCarpeta],
-        ]);
+        });
 
         return $ticket;
     }
@@ -81,6 +97,10 @@ class FlujoTicketService
 
         if (! $ticket->puedeCerrarse()) {
             throw new \LogicException('Solo se puede cerrar un ticket que este Resuelto.');
+        }
+
+        if (! $ticket->esDocumentacionCompleta()) {
+            throw new \LogicException('La documentación fotográfica está PENDIENTE: el Supervisor debe marcarla COMPLETA antes del cierre.');
         }
 
         $ticket->estado_workflow = Ticket::CERRADO;
@@ -104,6 +124,41 @@ class FlujoTicketService
             'desde' => Ticket::RESUELTO,
             'hasta' => Ticket::CERRADO,
         ]);
+
+        return $ticket;
+    }
+
+    // ======================================================================
+    //  SUPERVISOR: marcar documentacion fotografica COMPLETA / PENDIENTE
+    // ======================================================================
+
+    public function marcarDocumentacion(Ticket $ticket, User $user, string $nuevoEstado): Ticket
+    {
+        if (! $user->isSupervisor()) {
+            throw new AuthorizationException('Solo el Supervisor puede marcar la documentación fotográfica.');
+        }
+
+        if (! in_array($nuevoEstado, [Ticket::DOC_COMPLETA, Ticket::DOC_PENDIENTE], true)) {
+            throw new \InvalidArgumentException('Estado de documentación inválido.');
+        }
+
+        $estadoAnterior = $ticket->documentacion_estado ?? Ticket::DOC_PENDIENTE;
+
+        DB::transaction(function () use ($ticket, $user, $nuevoEstado, $estadoAnterior) {
+            $ticket->documentacion_estado = $nuevoEstado;
+            $ticket->documentacion_marcada_por = $user->id;
+            $ticket->documentacion_marcada_at = now();
+            $ticket->save();
+
+            TicketHistorial::create([
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'accion' => 'documentacion',
+                'desde' => $estadoAnterior,
+                'hasta' => $nuevoEstado,
+                'detalles' => ['documentacion_anterior' => $estadoAnterior],
+            ]);
+        });
 
         return $ticket;
     }

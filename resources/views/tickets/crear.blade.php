@@ -96,13 +96,19 @@
                     </div>
                 @endforeach
                 <div>
-                    <label for="sitio_id" class="mb-1 block text-sm font-medium text-slate-700">Sitio</label>
-                    <select id="sitio_id" name="sitio_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                        <option value="">— sin sitio —</option>
-                        @foreach (\App\Models\Sitio::orderBy('nombre')->get() as $sitio)
-                            <option value="{{ $sitio->id }}">{{ $sitio->nombre }} ({{ $sitio->provincia_nombre }})</option>
+                    <label for="sitio_id" class="mb-1 block text-sm font-medium text-slate-700">Sitio @if (auth()->user()?->isSupervisor()) <span class="text-red-500">*</span> @endif</label>
+                    <select id="sitio_id" name="sitio_id" @if (auth()->user()?->isSupervisor()) required @endif class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        @unless (auth()->user()?->isSupervisor())
+                            <option value="">— sin sitio —</option>
+                        @endunless
+                        @foreach ($sitios as $sitio)
+                            <option value="{{ $sitio->id }}" @selected((string) old('sitio_id') === (string) $sitio->id)>{{ $sitio->nombre }} ({{ $sitio->provincia_nombre }})</option>
                         @endforeach
                     </select>
+                    @if (auth()->user()?->isSupervisor())
+                        <p class="mt-1 text-xs text-slate-500">Sitio de tu zona (obligatorio).</p>
+                    @endif
+                    @error('sitio_id') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                 </div>
                 <div class="sm:col-span-2 lg:col-span-3">
                     <label for="comentarios" class="mb-1 block text-sm font-medium text-slate-700">Comentarios (resolución)</label>

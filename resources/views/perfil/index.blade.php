@@ -128,7 +128,7 @@
                     </label>
                     <textarea id="google_refresh_token" name="google_refresh_token" rows="3"
                               placeholder="Pegá acá el refresh_token (obtenido con php artisan google:auth o desde Google OAuth Playground)"
-                              class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200">{{ old('google_refresh_token', $usuario->google_refresh_token) }}</textarea>
+                              class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200">{{ old('google_refresh_token') }}</textarea>
                     @error('google_refresh_token')
                         <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                     @enderror

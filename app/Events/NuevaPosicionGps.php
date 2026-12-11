@@ -2,15 +2,23 @@
 
 namespace App\Events;
 
-use Illuminate\Broadcasting\Channel;
+use App\Models\SupervisorTecnico;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
 /**
  * Se dispara cada vez que un tecnico registra una posicion GPS.
- * El mapa en vivo se suscribe al canal publico "mapa.vivo".
+ *
+ * Se publica solo en canales privados por destinatario:
+ * - mapa.vivo.admin (administradores)
+ * - mapa.vivo.supervisor.{id} (supervisores asignados al tecnico que reporta)
+ * - mapa.vivo.user.{id} (el propio usuario que reporta)
+ *
+ * Asi un supervisor o tecnico nunca recibe posiciones fuera de su ambito,
+ * del mismo modo que el endpoint HTTP /gps/posiciones ya filtra por rol.
  */
 class NuevaPosicionGps implements ShouldBroadcast
 {
@@ -28,10 +36,23 @@ class NuevaPosicionGps implements ShouldBroadcast
     ) {
     }
 
-    /** @return array<int, Channel> */
+    /** @return array<int, PrivateChannel> */
     public function broadcastOn(): array
     {
-        return [new Channel('mapa.vivo')];
+        $canales = [
+            new PrivateChannel('mapa.vivo.admin'),
+            new PrivateChannel('mapa.vivo.user.'.$this->userId),
+        ];
+
+        $supervisores = SupervisorTecnico::query()
+            ->where('tecnico_id', $this->userId)
+            ->pluck('supervisor_id');
+
+        foreach ($supervisores as $supervisorId) {
+            $canales[] = new PrivateChannel('mapa.vivo.supervisor.'.$supervisorId);
+        }
+
+        return $canales;
     }
 
     public function broadcastAs(): string

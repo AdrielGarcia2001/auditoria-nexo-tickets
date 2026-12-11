@@ -22,6 +22,7 @@ class User extends Authenticatable
     public const ROLE_ADMIN = 'admin';
     public const ROLE_SUPERVISOR = 'supervisor';
     public const ROLE_TECNICO = 'tecnico';
+    public const ROLE_AUDITOR = 'auditor';
 
     public const AREA_MANTENIMIENTO = 'mantenimiento';
     public const AREA_LIMPIEZA = 'limpieza';
@@ -33,6 +34,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'activo' => 'boolean',
             'ultimo_seen_at' => 'datetime',
+            'google_refresh_token' => 'encrypted',
         ];
     }
 
@@ -56,11 +58,12 @@ class User extends Authenticatable
     /** Texto amigable del perfil (rol + area). */
     public function perfilLabel(): string
     {
-        if ($this->isTecnico()) {
-            return 'Técnico de '.($this->area === self::AREA_LIMPIEZA ? 'limpieza' : 'mantenimiento');
-        }
-
-        return $this->isAdmin() ? 'Administrador' : 'Supervisor';
+        return match (true) {
+            $this->isTecnico() => 'Técnico de '.($this->area === self::AREA_LIMPIEZA ? 'limpieza' : 'mantenimiento'),
+            $this->isAdmin() => 'Administrador',
+            $this->isAuditor() => 'Auditor',
+            default => 'Supervisor',
+        };
     }
 
     // ====== roles ======
@@ -78,6 +81,11 @@ class User extends Authenticatable
     public function isTecnico(): bool
     {
         return $this->role === self::ROLE_TECNICO;
+    }
+
+    public function isAuditor(): bool
+    {
+        return $this->role === self::ROLE_AUDITOR;
     }
 
     /** Admin y supervisor pueden gestionar tickets (el tecnico solo ve los suyos). */

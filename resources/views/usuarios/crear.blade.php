@@ -29,6 +29,7 @@
                         <option value="admin">Administrador</option>
                         <option value="supervisor">Supervisor</option>
                         <option value="tecnico">Técnico</option>
+                        <option value="auditor">Auditor</option>
                     </select>
                 </div>
                 <div>

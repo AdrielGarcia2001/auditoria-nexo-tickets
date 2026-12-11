@@ -1,13 +1,16 @@
 <?php
 
 use App\Http\Controllers\AlertasController;
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ControlController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportarTicketsController;
+use App\Http\Controllers\FotoController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\GpsController;
 use App\Http\Controllers\GoogleOAuthController;
+use App\Http\Controllers\NotificacionesController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\SitiosController;
@@ -35,6 +38,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/tickets/crear', [TicketCrearController::class, 'create'])->name('tickets.crear');
     Route::post('/tickets/crear', [TicketCrearController::class, 'store'])->name('tickets.crear.store');
 
+    // ====== fotografias de tickets (servidas con autorizacion, disco privado) ======
+    Route::get('/fotos/{foto}/{variante?}', [FotoController::class, 'show'])->name('fotos.archivo');
+
     Route::get('/tickets/{ticket}', fn (Ticket $ticket) => view('tickets.show', compact('ticket')))
         ->middleware('can:view,ticket')
         ->name('tickets.show');
@@ -48,6 +54,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/perfil', [PerfilController::class, 'actualizar'])->name('perfil.actualizar');
     Route::post('/perfil/google/desconectar', [PerfilController::class, 'desconectarGoogle'])->name('perfil.google.desconectar');
     Route::post('/perfil/google/token', [PerfilController::class, 'guardarTokenGoogle'])->name('perfil.google.token');
+
+    // ====== auditorias de trabajos (auditor/admin) y mis notificaciones ======
+    Route::get('/auditorias', [AuditoriaController::class, 'index'])->name('auditorias.index');
+    Route::get('/notificaciones', [NotificacionesController::class, 'index'])->name('notificaciones.index');
+    Route::post('/notificaciones/{id}/leer', [NotificacionesController::class, 'marcarLeida'])->name('notificaciones.leer');
 
     // ====== Google Drive OAuth (admin/supervisor) ======
     Route::get('/google/auth', [GoogleOAuthController::class, 'redirect'])->name('google.auth');

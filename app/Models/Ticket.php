@@ -32,6 +32,9 @@ class Ticket extends Model
     public const RESUELTO = 'resuelto';
     public const CERRADO = 'cerrado';
 
+    public const DOC_PENDIENTE = 'pendiente';
+    public const DOC_COMPLETA = 'completa';
+
     public const PRIORIDAD_HORAS = [
         '24 horas' => 24,
         '48 horas' => 48,
@@ -50,6 +53,7 @@ class Ticket extends Model
         'reabierto' => 'boolean',
         'resuelto_at' => 'datetime',
         'cerrado_at' => 'datetime',
+        'documentacion_marcada_at' => 'datetime',
         'sla_vencimiento' => 'datetime',
         'sla_alertado_at' => 'datetime',
         'importado_at' => 'datetime',
@@ -87,6 +91,11 @@ class Ticket extends Model
         return $this->belongsTo(User::class, 'cerrado_por');
     }
 
+    public function documentacionMarcadaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'documentacion_marcada_por');
+    }
+
     public function importadoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'importado_por');
@@ -112,12 +121,19 @@ class Ticket extends Model
 
     public function fotos(): HasMany
     {
-        return $this->hasMany(TicketFoto::class);
+        // Galeria operativa: las eliminadas logicamente no aparecen.
+        return $this->hasMany(TicketFoto::class)->whereNull('deleted_at');
     }
 
     public function historial(): HasMany
     {
         return $this->hasMany(TicketHistorial::class)->orderByDesc('created_at');
+    }
+
+    /** Auditorias de trabajo realizadas por auditores (independientes del estado). */
+    public function auditorias(): HasMany
+    {
+        return $this->hasMany(AuditoriaTrabajo::class)->orderByDesc('created_at');
     }
 
     public function alertas(): HasMany
@@ -160,6 +176,11 @@ class Ticket extends Model
     public function puedeReabrirse(): bool
     {
         return $this->esResuelto();
+    }
+
+    public function esDocumentacionCompleta(): bool
+    {
+        return $this->documentacion_estado === self::DOC_COMPLETA;
     }
 
     // ====== area del ticket ======
@@ -249,19 +270,24 @@ class Ticket extends Model
 
     /**
      * Filtra tickets según el rol del usuario (única fuente de verdad).
-     * Admin: todos | Supervisor: sus zonas | Técnico: sus tickets.
+     * Admin: todos | Auditor: todos (Formosa; preparado para provincias a futuro)
+     * Supervisor: sus zonas | Técnico: sus tickets | Otro rol: ninguno (default denegado).
      */
     public function scopePorRol(Builder $q, User $user): Builder
     {
+        if ($user->isAdmin() || $user->isAuditor()) {
+            return $q;
+        }
+
         if ($user->isTecnico()) {
-            $q->delTecnico($user);
+            return $q->delTecnico($user);
         }
 
         if ($user->isSupervisor()) {
-            $q->whereHas('sitio.zona', fn ($z) => $z->whereIn('id', $user->zonaIds()));
+            return $q->whereHas('sitio.zona', fn ($z) => $z->whereIn('id', $user->zonaIds()));
         }
 
-        return $q;
+        return $q->whereRaw('1 = 0');
     }
 
     public function scopePendientes(Builder $q): Builder

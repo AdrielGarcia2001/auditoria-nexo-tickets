@@ -3,17 +3,24 @@
 namespace App\Livewire;
 
 use App\Models\ArticuloInventario;
+use App\Models\AuditoriaTrabajo;
 use App\Models\ConsumibleTicket;
+use App\Models\SupervisorZona;
 use App\Models\Ticket;
 use App\Models\TicketComentario;
 use App\Models\TicketFoto;
 use App\Models\TicketHistorial;
 use App\Models\User;
-use App\Services\Google\GoogleDriveService;
+use App\Jobs\SincronizarFotoDrive;
+use App\Notifications\ObservacionTicketAuditoria;
 use App\Services\Tickets\FlujoTicketService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -39,6 +46,12 @@ class DetalleTicket extends Component
     public array $tecnicosSeleccionados = [];
 
     public string $nuevoComentario = '';
+
+    // ====== auditoria de trabajo (solo auditor) ======
+    public bool $mostrarAuditoria = false;
+    public string $auditoriaResultado = AuditoriaTrabajo::RESULTADO_CONFORME;
+    public string $auditoriaObservaciones = '';
+    public bool $auditoriaNotificar = true;
 
     // ====== edicion de datos del ticket (admin y supervisor) ======
     public bool $mostrarEditar = false;
@@ -71,8 +84,14 @@ class DetalleTicket extends Component
     public $articuloId = null;
     public int $cantidad = 1;
 
-    // ====== fotos ======
-    public ?\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $foto = null;
+    // ====== fotos (seleccion galeria multiple + captura de camara) ======
+    /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
+    public array $fotos = [];
+
+    public ?\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $fotoCamara = null;
+
+    /** @var array<int, array{nombre: string, estado: string, mensaje: string}> */
+    public array $resultadoLote = [];
 
     public ?string $exito = null;
     public ?string $errorAccion = null;
@@ -283,6 +302,76 @@ class DetalleTicket extends Component
         }
     }
 
+    /**
+     * Registra una auditoria de trabajo (inmutable). El autor siempre es el
+     * usuario autenticado. No modifica el ticket en ningun campo. Si el
+     * resultado no es CONFORME y se pidio notificar, avisa solo a los
+     * supervisores de la zona del sitio (si hay); sin destinatario valido
+     * no se inventa ninguno y la auditoria queda registrada igual.
+     */
+    /** Supervisor de la zona: marca la documentacion fotografica COMPLETA/PENDIENTE. */
+    public function marcarDocumentacion(string $estado): void
+    {
+        $this->errorAccion = null;
+        Gate::authorize('markDocumentation', $this->ticket());
+
+        try {
+            $this->flujo()->marcarDocumentacion($this->ticket(), Auth::user(), $estado);
+            $this->exito = $estado === Ticket::DOC_COMPLETA
+                ? '📷 Documentación marcada como COMPLETA.'
+                : '📷 Documentación devuelta a PENDIENTE.';
+        } catch (\Throwable $e) {
+            $this->errorAccion = $e->getMessage();
+        }
+    }
+
+    public function registrarAuditoria(): void
+    {
+        $this->errorAccion = null;
+        $ticket = $this->ticket();
+        Gate::authorize('createAuditoria', $ticket);
+
+        $this->validate([
+            'auditoriaResultado' => ['required', Rule::in(AuditoriaTrabajo::RESULTADOS)],
+            'auditoriaObservaciones' => [
+                Rule::requiredIf(fn () => $this->auditoriaResultado !== AuditoriaTrabajo::RESULTADO_CONFORME),
+                'nullable', 'string', 'max:2000',
+            ],
+            'auditoriaNotificar' => ['boolean'],
+        ]);
+
+        $auditoria = AuditoriaTrabajo::create([
+            'ticket_id' => $ticket->id,
+            'auditor_id' => Auth::id(),
+            'resultado' => $this->auditoriaResultado,
+            'observaciones' => trim($this->auditoriaObservaciones) !== '' ? trim($this->auditoriaObservaciones) : null,
+        ]);
+
+        $mensaje = '🔎 Auditoría registrada: '.$auditoria->resultadoLabel().'.';
+
+        if ($this->auditoriaNotificar && ! $auditoria->esConforme()) {
+            $destinatarios = $ticket->sitio?->zona_id
+                ? User::where('role', User::ROLE_SUPERVISOR)
+                    ->where('activo', true)
+                    ->whereHas('zonasAsignadas', fn ($q) => $q->where('zona_id', $ticket->sitio->zona_id))
+                    ->get()
+                : collect();
+
+            if ($destinatarios->isNotEmpty()) {
+                Notification::send($destinatarios, new ObservacionTicketAuditoria($auditoria));
+                $mensaje .= ' Notificación enviada al supervisor de la zona.';
+            } else {
+                $mensaje .= ' (Sin supervisor de zona para notificar.)';
+            }
+        }
+
+        $this->exito = $mensaje;
+        $this->mostrarAuditoria = false;
+        $this->auditoriaResultado = AuditoriaTrabajo::RESULTADO_CONFORME;
+        $this->auditoriaObservaciones = '';
+        $this->auditoriaNotificar = true;
+    }
+
     public function guardarAsignacion(): void
     {
         $this->errorAccion = null;
@@ -333,101 +422,392 @@ class DetalleTicket extends Component
         $this->exito = '💬 Comentario agregado.';
     }
 
-    public function subirFoto(?float $lat = null, ?float $lng = null): void
+    /** Quita un archivo de la seleccion pendiente (sin tocar BD ni archivos permanentes). */
+    public function quitarPendiente(string $origen, int $indice): void
     {
-        $this->errorAccion = null;
+        if ($origen === 'camara') {
+            $this->fotoCamara = null;
 
-        Gate::authorize('uploadPhoto', $this->ticket());
-
-        try {
-            $this->validate(['foto' => ['required', 'image', 'max:10240']]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            $this->errorAccion = 'Elegí una foto válida (jpg/png, hasta 10 MB).';
             return;
         }
 
-        $ticket = $this->ticket();
-        $rutaComprimida = $this->comprimirImagen($this->foto, 'fotos-tickets/'.$ticket->id);
-
-        $urlDrive = app(GoogleDriveService::class)->subirFoto(
-            $ticket,
-            storage_path('app/'.$rutaComprimida),
-            $this->foto->getClientOriginalName(),
-            'foto'
-        );
-
-        TicketFoto::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => Auth::id(),
-            'tipo' => 'foto',
-            'ruta' => $rutaComprimida,
-            'drive_url' => $urlDrive,
-            'lat' => $lat,
-            'lng' => $lng,
-            'direccion' => '',
-            'tomada_at' => now(),
-        ]);
-
-        TicketHistorial::create([
-            'ticket_id' => $ticket->id,
-            'user_id' => Auth::id(),
-            'accion' => 'foto',
-            'detalles' => ['tipo' => 'foto', 'drive' => $urlDrive],
-        ]);
-
-        $this->foto = null;
-        $this->exito = '📷 Foto subida'.($urlDrive ? ' (copiada a Drive).' : '.');
+        if (isset($this->fotos[$indice])) {
+            unset($this->fotos[$indice]);
+            $this->fotos = array_values($this->fotos);
+        }
     }
 
-    /** Comprime una imagen subida con Livewire y devuelve la ruta guardada. */
-    private function comprimirImagen(\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $file, string $carpeta): string
+    /**
+     * Sube el lote seleccionado (galeria multiple + camara). Cada foto se
+     * procesa en su propia transaccion: un fallo individual no cancela las
+     * demas y los archivos de los fallos quedan en la seleccion para reintentar.
+     * Limites por operacion: 10 archivos, 10 MB por archivo, 60 MB el lote,
+     * 25 megapixeles por imagen (rechazado antes de decodificar).
+     */
+    public function subirFotos(?float $lat = null, ?float $lng = null): void
     {
-        $rutaOrigen = $file->getRealPath();
-        $info = getimagesize($rutaOrigen);
-        $anchoOrigen = $info[0];
-        $altoOrigen = $info[1];
+        $this->errorAccion = null;
+        $this->resultadoLote = [];
 
-        $max = 1920;
-        $ratio = $anchoOrigen / $altoOrigen;
-        if ($anchoOrigen > $max || $altoOrigen > $max) {
-            if ($anchoOrigen > $altoOrigen) {
-                $ancho = $max;
-                $alto = (int) round($max / $ratio);
-            } else {
-                $alto = $max;
-                $ancho = (int) round($max * $ratio);
+        $ticket = $this->ticket();
+        Gate::authorize('uploadPhoto', $ticket);
+
+        $candidatas = [];
+        foreach ($this->fotos as $i => $archivo) {
+            $candidatas[] = ['origen' => 'galeria', 'indice' => $i, 'archivo' => $archivo];
+        }
+        if ($this->fotoCamara) {
+            $candidatas[] = ['origen' => 'camara', 'indice' => 0, 'archivo' => $this->fotoCamara];
+        }
+
+        if ($candidatas === []) {
+            $this->errorAccion = 'Elegí al menos una fotografía.';
+
+            return;
+        }
+
+        if (count($candidatas) > 10) {
+            $this->errorAccion = 'El lote supera el máximo de 10 fotografías por operación.';
+
+            return;
+        }
+
+        $totalBytes = array_sum(array_map(fn ($c) => $c['archivo']->getSize(), $candidatas));
+        if ($totalBytes > 60 * 1024 * 1024) {
+            $this->errorAccion = 'El lote supera el máximo de 60 MB por operación.';
+
+            return;
+        }
+
+        $completadas = 0;
+        $duplicadas = 0;
+        $errores = 0;
+        $indicesOk = ['galeria' => [], 'camara' => false];
+
+        foreach ($candidatas as $cand) {
+            $archivo = $cand['archivo'];
+            $nombre = $archivo->getClientOriginalName();
+
+            $validador = \Illuminate\Support\Facades\Validator::make(
+                ['foto' => $archivo],
+                ['foto' => ['required', 'image', 'max:10240']],
+                ['foto.max' => 'Cada fotografía puede pesar hasta 10 MB.', 'foto.image' => 'El archivo no es una imagen válida.']
+            );
+
+            if ($validador->fails()) {
+                $errores++;
+                $this->resultadoLote[] = ['nombre' => $nombre, 'estado' => 'error', 'mensaje' => $validador->errors()->first('foto')];
+
+                continue;
             }
-        } else {
-            $ancho = $anchoOrigen;
-            $alto = $altoOrigen;
+
+            try {
+                $resultado = $this->procesarFoto($ticket, $archivo, $lat, $lng);
+
+                if ($resultado['estado'] === 'duplicada') {
+                    $duplicadas++;
+                } else {
+                    $completadas++;
+                }
+                $this->resultadoLote[] = [
+                    'nombre' => $nombre,
+                    'estado' => $resultado['estado'],
+                    'mensaje' => $resultado['estado'] === 'duplicada' ? 'Ya estaba registrada (sin duplicar).' : 'Subida.',
+                ];
+                $indicesOk[$cand['origen']][$cand['indice']] = true;
+            } catch (\Throwable $e) {
+                $errores++;
+                $this->resultadoLote[] = ['nombre' => $nombre, 'estado' => 'error', 'mensaje' => $e->getMessage()];
+            }
         }
 
-        $destino = imagecreatetruecolor($ancho, $alto);
-
-        switch ($info['mime']) {
-            case 'image/jpeg':
-                $origen = imagecreatefromjpeg($rutaOrigen);
-                imagecopyresampled($destino, $origen, 0, 0, 0, 0, $ancho, $alto, $anchoOrigen, $altoOrigen);
-                $rutaGuardado = storage_path('app/public/'.$carpeta.'/'.uniqid().'.jpg');
-                @mkdir(dirname($rutaGuardado), 0755, true);
-                imagejpeg($destino, $rutaGuardado, 88);
-                imagedestroy($origen);
-                break;
-            case 'image/png':
-                $origen = imagecreatefrompng($rutaOrigen);
-                imagecopyresampled($destino, $origen, 0, 0, 0, 0, $ancho, $alto, $anchoOrigen, $altoOrigen);
-                $rutaGuardado = storage_path('app/public/'.$carpeta.'/'.uniqid().'.png');
-                @mkdir(dirname($rutaGuardado), 0755, true);
-                imagepng($destino, $rutaGuardado, 8);
-                imagedestroy($origen);
-                break;
-            default:
-                $rutaGuardado = $file->store($carpeta, 'public');
+        // Solo se retiran de la seleccion los archivos confirmados/duplicados;
+        // los fallidos quedan para reintentar.
+        $this->fotos = array_values(array_filter(
+            $this->fotos,
+            fn ($i) => empty($indicesOk['galeria'][$i]),
+            ARRAY_FILTER_USE_KEY
+        ));
+        if (! empty($indicesOk['camara'])) {
+            $this->fotoCamara = null;
         }
 
+        if ($completadas + $duplicadas > 0) {
+            $this->exito = sprintf('📷 %d foto(s) subida(s)%s.', $completadas, $duplicadas ? " y {$duplicadas} ya registrada(s)" : '');
+        }
+        if ($errores > 0) {
+            $this->errorAccion = $completadas + $duplicadas > 0
+                ? 'Algunas fotografías no pudieron subirse; quedan seleccionadas para reintentar.'
+                : 'No se pudo subir ninguna fotografía. Revisá los errores e intentá de nuevo.';
+        }
+    }
+
+    /**
+     * Procesa UNA fotografia: guarda el original intacto en el disco
+     * privado, genera derivado y miniatura, y persiste fila+historial
+     * en transaccion. Si algo falla, borra los archivos creados.
+     *
+     * @return array{estado: string, foto: TicketFoto}
+     */
+    private function procesarFoto(Ticket $ticket, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile $archivo, ?float $lat, ?float $lng): array
+    {
+        $rutaReal = $archivo->getRealPath();
+        $info = @getimagesize($rutaReal);
+        if ($info === false) {
+            throw new \RuntimeException('La imagen está corrupta o no es válida.');
+        }
+
+        [$ancho, $alto] = [(int) $info[0], (int) $info[1]];
+        if ($ancho * $alto > 25_000_000) {
+            throw new \RuntimeException('La imagen supera los 25 megapíxeles permitidos.');
+        }
+
+        $mime = $info['mime'] ?? $archivo->getMimeType();
+        $hash = hash_file('sha256', $rutaReal);
+
+        $existente = TicketFoto::query()
+            ->where('ticket_id', $ticket->id)
+            ->where('user_id', Auth::id())
+            ->where('hash_sha256', $hash)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if ($existente) {
+            return ['estado' => 'duplicada', 'foto' => $existente];
+        }
+
+        $uuid = (string) Str::uuid();
+        $extensiones = [
+            'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif',
+            'image/webp' => 'webp', 'image/bmp' => 'bmp',
+        ];
+        $ext = $extensiones[$mime] ?? ($archivo->getClientOriginalExtension() ?: 'bin');
+        $base = "fotos-tickets/{$ticket->id}";
+        $rutaOriginal = "{$base}/originales/{$uuid}.{$ext}";
+        $rutaDerivada = "{$base}/derivados/{$uuid}.jpg";
+        $rutaMiniatura = "{$base}/miniaturas/{$uuid}.jpg";
+
+        $creados = [];
+
+        try {
+            Storage::disk('local')->put($rutaOriginal, (string) file_get_contents($rutaReal));
+            $creados[] = $rutaOriginal;
+
+            [$derivadoBytes, $miniaturaBytes] = $this->generarDerivados($rutaReal, $mime);
+            $rutaFinalDerivada = $rutaDerivada;
+            $rutaFinalMiniatura = $rutaMiniatura;
+
+            if ($derivadoBytes !== null) {
+                Storage::disk('local')->put($rutaDerivada, $derivadoBytes);
+                $creados[] = $rutaDerivada;
+            } else {
+                $rutaFinalDerivada = $rutaOriginal;
+            }
+
+            if ($miniaturaBytes !== null) {
+                Storage::disk('local')->put($rutaMiniatura, $miniaturaBytes);
+                $creados[] = $rutaMiniatura;
+            } else {
+                $rutaFinalMiniatura = $rutaFinalDerivada;
+            }
+
+            $foto = DB::transaction(function () use ($ticket, $archivo, $lat, $lng, $rutaFinalDerivada, $rutaOriginal, $rutaFinalMiniatura, $hash, $mime, $ancho, $alto) {
+                $foto = TicketFoto::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id' => Auth::id(),
+                    'tipo' => 'foto',
+                    'ruta' => $rutaFinalDerivada,
+                    'ruta_original' => $rutaOriginal,
+                    'ruta_miniatura' => $rutaFinalMiniatura,
+                    'hash_sha256' => $hash,
+                    'mime' => $mime,
+                    'tamano_bytes' => $archivo->getSize(),
+                    'ancho' => $ancho,
+                    'alto' => $alto,
+                    'nombre_original' => $archivo->getClientOriginalName(),
+                    'drive_estado' => 'pendiente',
+                    'lat' => $lat,
+                    'lng' => $lng,
+                    'direccion' => '',
+                    'tomada_at' => now(),
+                ]);
+
+                TicketHistorial::create([
+                    'ticket_id' => $ticket->id,
+                    'user_id' => Auth::id(),
+                    'accion' => 'foto',
+                    'detalles' => ['tipo' => 'foto', 'foto_id' => $foto->id, 'hash_sha256' => $hash, 'drive' => 'pendiente'],
+                ]);
+
+                return $foto;
+            });
+        } catch (\Throwable $e) {
+            foreach ($creados as $ruta) {
+                Storage::disk('local')->delete($ruta);
+            }
+
+            throw $e;
+        }
+
+        // Sincronizacion con Drive en segundo plano (nunca bloquea la carga local).
+        try {
+            \App\Jobs\SincronizarFotoDrive::dispatch($foto->id)->afterCommit();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return ['estado' => 'completada', 'foto' => $foto];
+    }
+
+    /**
+     * Genera derivado (1920px) y miniatura (480px) en JPEG sobre fondo
+     * blanco desde la imagen ya acotada en megapixeles. Devuelve nulls si
+     * el formato no es procesable por GD (se reutiliza el original).
+     *
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function generarDerivados(string $rutaReal, string $mime): array
+    {
+        $origen = match ($mime) {
+            'image/jpeg' => @imagecreatefromjpeg($rutaReal),
+            'image/png' => @imagecreatefrompng($rutaReal),
+            'image/gif' => @imagecreatefromgif($rutaReal),
+            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($rutaReal) : false,
+            'image/bmp' => function_exists('imagecreatefrombmp') ? @imagecreatefrombmp($rutaReal) : false,
+            default => false,
+        };
+
+        if ($origen === false) {
+            return [null, null];
+        }
+
+        $origen = $this->orientarSegunExif($origen, $rutaReal, $mime);
+        $derivado = $this->redimensionarJpeg($origen, 1920);
+        $miniatura = $this->redimensionarJpeg($origen, 480);
+        imagedestroy($origen);
+
+        return [$derivado, $miniatura];
+    }
+
+    private function redimensionarJpeg($origen, int $maximo): ?string
+    {
+        $ancho = imagesx($origen);
+        $alto = imagesy($origen);
+        $escala = min(1.0, $maximo / max($ancho, $alto));
+        $nuevoAncho = max(1, (int) round($ancho * $escala));
+        $nuevoAlto = max(1, (int) round($alto * $escala));
+
+        $destino = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
+        $blanco = imagecolorallocate($destino, 255, 255, 255);
+        imagefilledrectangle($destino, 0, 0, $nuevoAncho, $nuevoAlto, $blanco);
+        imagecopyresampled($destino, $origen, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
+
+        ob_start();
+        imagejpeg($destino, null, 88);
+        $bytes = ob_get_clean();
         imagedestroy($destino);
 
-        return str_replace(storage_path('app/public/').'', '', $rutaGuardado);
+        return $bytes === false ? null : $bytes;
+    }
+
+    private function orientarSegunExif($imagen, string $rutaReal, string $mime)
+    {
+        if ($mime !== 'image/jpeg' || ! function_exists('exif_read_data')) {
+            return $imagen;
+        }
+
+        $exif = @exif_read_data($rutaReal);
+        $orientacion = $exif['Orientation'] ?? 1;
+
+        return match ((int) $orientacion) {
+            2 => $this->voltear($imagen, IMG_FLIP_HORIZONTAL),
+            3 => imagerotate($imagen, 180, 0) ?: $imagen,
+            4 => $this->voltear($imagen, IMG_FLIP_VERTICAL),
+            5 => $this->voltear(imagerotate($imagen, 90, 0) ?: $imagen, IMG_FLIP_HORIZONTAL),
+            6 => imagerotate($imagen, -90, 0) ?: $imagen,
+            7 => $this->voltear(imagerotate($imagen, 90, 0) ?: $imagen, IMG_FLIP_VERTICAL),
+            8 => imagerotate($imagen, 90, 0) ?: $imagen,
+            default => $imagen,
+        };
+    }
+
+    private function voltear($imagen, int $modo)
+    {
+        $copia = $imagen;
+        imageflip($copia, $modo);
+
+        return $copia;
+    }
+
+    /**
+     * Elimina (logicamente) una fotografia propia. La fila y su historial
+     * se conservan; los archivos se borran luego de confirmado en BD y un
+     * fallo de limpieza queda marcado para reintento (fotos:limpiar-eliminadas).
+     */
+    public function eliminarFoto(int $fotoId): void
+    {
+        $this->errorAccion = null;
+        $ticket = $this->ticket();
+
+        $foto = TicketFoto::query()
+            ->where('ticket_id', $ticket->id)
+            ->findOrFail($fotoId);
+
+        Gate::authorize('deletePhoto', $foto);
+
+        try {
+            if ($foto->deleted_at === null) {
+                DB::transaction(function () use ($foto) {
+                    $foto->forceFill([
+                        'deleted_at' => now(),
+                        'deleted_by' => Auth::id(),
+                        'drive_estado' => $foto->drive_url ? 'eliminacion_pendiente' : $foto->drive_estado,
+                    ])->save();
+
+                    TicketHistorial::create([
+                        'ticket_id' => $foto->ticket_id,
+                        'user_id' => Auth::id(),
+                        'accion' => 'foto_eliminada',
+                        'detalles' => [
+                            'foto_id' => $foto->id,
+                            'nombre_original' => $foto->nombre_original ?: basename((string) $foto->ruta),
+                            'hash_sha256' => $foto->hash_sha256,
+                            'drive_url' => $foto->drive_url,
+                        ],
+                    ]);
+                });
+            }
+
+            $limpiezaOk = $this->borrarArchivosFoto($foto);
+
+            $foto->forceFill(['limpieza_pendiente' => ! $limpiezaOk])->save();
+
+            $this->exito = $limpiezaOk
+                ? '🗑 Foto eliminada.'
+                : 'Foto marcada como eliminada; queda limpieza de archivos pendiente.';
+        } catch (\Throwable $e) {
+            $this->errorAccion = $e->getMessage();
+        }
+    }
+
+    private function borrarArchivosFoto(TicketFoto $foto): bool
+    {
+        $rutas = array_values(array_filter(array_unique([
+            $foto->ruta_original,
+            $foto->ruta,
+            $foto->ruta_miniatura,
+        ])));
+
+        $ok = true;
+        foreach ($rutas as $ruta) {
+            foreach (['local', 'public'] as $disco) {
+                if (Storage::disk($disco)->exists($ruta)) {
+                    $ok = Storage::disk($disco)->delete($ruta) && $ok;
+                }
+            }
+        }
+
+        return $ok;
     }
 
     // ======================================================================
@@ -506,6 +886,11 @@ class DetalleTicket extends Component
             'puedeResolver' => $usuario->puedeGestionar() && $ticket->puedeResolverse(),
             'puedeCerrar' => $usuario->isAdmin() && $ticket->puedeCerrarse(),
             'puedeReabrir' => $usuario->isAdmin() && $ticket->puedeReabrirse(),
+            'auditoriasTrabajos' => Gate::allows('viewAuditorias', $ticket)
+                ? $ticket->auditorias()->with('auditor')->get()
+                : collect(),
+            'puedeAuditar' => Gate::allows('createAuditoria', $ticket),
+            'puedeMarcarDocumentacion' => Gate::allows('markDocumentation', $ticket),
         ]);
     }
 
@@ -515,7 +900,7 @@ class DetalleTicket extends Component
 
     private function ticket(): Ticket
     {
-        return Ticket::with(['sitio', 'tecnicos', 'comentariosSistema.user', 'fotos', 'historial.user'])
+        return Ticket::with(['sitio', 'tecnicos', 'comentariosSistema.user', 'fotos.user', 'historial.user', 'auditorias.auditor'])
             ->findOrFail($this->ticketId);
     }
 

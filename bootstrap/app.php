@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);
+
+        // Revalidar el estado activo en cada solicitud web (HTTP, Livewire y broadcasting)
+        $middleware->web(append: [
+            \App\Http\Middleware\EnsureActiveUser::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

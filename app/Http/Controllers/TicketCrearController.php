@@ -19,9 +19,16 @@ class TicketCrearController extends Controller
         $usuario = Auth::user();
         Gate::authorize('create', Ticket::class);
 
+        // Sitios ofrecidos segun rol: el supervisor solo ve los de sus zonas
+        // (los sin zona quedan excluidos); el administrador ve todos.
+        $sitios = $usuario->isSupervisor()
+            ? Sitio::whereIn('zona_id', $usuario->zonaIds())->orderBy('nombre')->get()
+            : Sitio::orderBy('nombre')->get();
+
         return view('tickets.crear', [
             'prioridades' => array_keys(Ticket::PRIORIDAD_HORAS),
             'tecnicos' => $usuario->tecnicos()->get(),
+            'sitios' => $sitios,
         ]);
     }
 
