@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\ImportacionExcel;
 use App\Models\Ticket;
 use App\Services\Importacion\ImportadorTickets;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -40,6 +41,7 @@ class ImportadorExcel extends Component
     public int $modificados = 0;
     public int $sinCambios = 0;
 
+    #[Locked]
     public ?string $tokenPreview = null;
 
     /** @var array{importados:int, fallidos:array<int,string>}|null */
@@ -272,6 +274,10 @@ class ImportadorExcel extends Component
 
     private function rutaDatos(): string
     {
+        if (! preg_match('~^[a-f0-9]{32}$~', $this->tokenPreview ?? '')) {
+            throw new \InvalidArgumentException('Token de vista previa inválido.');
+        }
+
         return storage_path('app/imports/'.$this->tokenPreview.'.json');
     }
 
