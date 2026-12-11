@@ -14,24 +14,6 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // emails que deben existir (el resto se elimina para no dejar usuarios viejos)
-        $emailsActuales = [
-            'admin@nexo.com',
-            'supervisor@nexo.com',
-            'hugogavilan@nexo.com',
-            'lucas.barreto@nexo.com',
-            'santiago.garcia@nexo.com',
-            'reginafrutos@nexo.com',
-        ];
-
-        // Primero limpiamos relaciones de usuarios que se van a eliminar
-        // (evita claves foráneas colgantes en tablas pivote)
-        $viejos = User::whereNotIn('email', $emailsActuales)->pluck('id');
-        \App\Models\SupervisorTecnico::whereIn('tecnico_id', $viejos)->delete();
-        \App\Models\SupervisorTecnico::whereIn('supervisor_id', $viejos)->delete();
-        \App\Models\TecnicoSitio::whereIn('tecnico_id', $viejos)->delete();
-        \App\Models\TicketAsignacion::whereIn('tecnico_id', $viejos)->delete();
-        User::whereIn('id', $viejos)->delete();
 
         // ====== usuarios ======
         $admin = User::updateOrCreate(
