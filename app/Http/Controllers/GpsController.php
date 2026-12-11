@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Events\NuevaPosicionGps;
 use App\Models\RegistroGps;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Check-in / check-out / tracking GPS de la cuadrilla tecnica.
@@ -41,6 +43,10 @@ class GpsController extends Controller
         ]);
 
         $usuario = Auth::user();
+        Gate::authorize('create', RegistroGps::class);
+        if (! empty($datos['ticket_id'])) {
+            Gate::authorize('view', Ticket::findOrFail($datos['ticket_id']));
+        }
 
         $registro = RegistroGps::create([
             'user_id' => $usuario->id,
@@ -82,7 +88,16 @@ class GpsController extends Controller
     /** Ultimas posiciones de todos los tecnicos (carga inicial del mapa). */
     public function posiciones(): JsonResponse
     {
+        $usuario = Auth::user();
+        Gate::authorize('viewAny', RegistroGps::class);
+
         $ultimas = RegistroGps::ultimasPosiciones();
+        if ($usuario->isTecnico()) {
+            $ultimas = array_values(array_filter($ultimas, fn ($p) => (int) $p->user_id === $usuario->id));
+        } elseif ($usuario->isSupervisor()) {
+            $permitidos = $usuario->tecnicoIds();
+            $ultimas = array_values(array_filter($ultimas, fn ($p) => in_array((int) $p->user_id, $permitidos, true)));
+        }
 
         $usuarios = User::whereIn('id', collect($ultimas)->pluck('user_id'))
             ->get(['id', 'name', 'area', 'role'])
@@ -110,6 +125,8 @@ class GpsController extends Controller
     /** Recorrido reciente de un tecnico (para pintar la polilinea). */
     public function recorrido(User $user): JsonResponse
     {
+        Gate::authorize('viewUser', $user);
+
         $puntos = RegistroGps::recorridoReciente($user->id, 500);
 
         return response()->json(collect($puntos)->map(fn ($p) => [
@@ -123,6 +140,8 @@ class GpsController extends Controller
     /** Km recorridos por un tecnico entre dos fechas. */
     public function km(Request $request, User $user): JsonResponse
     {
+        Gate::authorize('viewUser', $user);
+
         $datos = $request->validate([
             'desde' => ['nullable', 'date'],
             'hasta' => ['nullable', 'date'],

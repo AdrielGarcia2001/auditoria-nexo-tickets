@@ -6,6 +6,7 @@ use App\Models\ContratoSla;
 use App\Models\Sitio;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class SitiosController extends Controller
 {
@@ -29,13 +30,7 @@ class SitiosController extends Controller
     public function show(Sitio $sitio)
     {
         $usuario = auth()->user();
-
-        if ($usuario->isSupervisor() && ! $sitio->zona_id) {
-            abort(403, 'Este sitio no tiene zona asignada.');
-        }
-        if ($usuario->isSupervisor() && ! $usuario->tieneZona($sitio->zona)) {
-            abort(403, 'No tenés acceso a la zona de este sitio.');
-        }
+        Gate::authorize('view', $sitio);
 
         $sitio->load(['tecnicos', 'contratoSla', 'tickets' => fn ($q) => $q->latest('fecha_entrada')->limit(50)]);
 
@@ -51,6 +46,8 @@ class SitiosController extends Controller
     /** Asigna/desasigna tecnicos fijos a un sitio. */
     public function asignarTecnicos(Request $request, Sitio $sitio)
     {
+        Gate::authorize('update', $sitio);
+
         $datos = $request->validate([
             'tecnicos' => ['array'],
             'tecnicos.*' => ['integer', 'exists:users,id'],
@@ -68,6 +65,8 @@ class SitiosController extends Controller
     /** Crea o actualiza el contrato SLA del sitio. */
     public function guardarContrato(Request $request, Sitio $sitio)
     {
+        Gate::authorize('update', $sitio);
+
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:120'],
             'descripcion' => ['nullable', 'string'],

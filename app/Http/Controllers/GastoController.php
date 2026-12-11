@@ -6,19 +6,23 @@ use App\Models\ArticuloInventario;
 use App\Models\ConsumibleTicket;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /** Panel de CONTROL DE GASTO por mes (insumos consumidos). Gráficos % + comparación. */
 class GastoController extends Controller
 {
     public function index(Request $request)
     {
-        if (! $request->user()->isAdmin() && ! $request->user()->isSupervisor()) {
-            abort(403);
-        }
+        $usuario = $request->user();
+        Gate::authorize('viewAny', ConsumibleTicket::class);
 
-        $mesesDisponibles = ConsumibleTicket::query()
-            ->select(DB::raw("to_char(consumido_at, 'YYYY-MM') as mes"))
-            ->groupBy(DB::raw("to_char(consumido_at, 'YYYY-MM')"))
+        $formatoMes = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', consumido_at)"
+            : "to_char(consumido_at, 'YYYY-MM')";
+
+        $mesesDisponibles = ConsumibleTicket::porRol($usuario)
+            ->select(DB::raw("$formatoMes as mes"))
+            ->groupBy(DB::raw($formatoMes))
             ->orderByDesc('mes')
             ->pluck('mes')
             ->all();
@@ -29,10 +33,10 @@ class GastoController extends Controller
         }
         $mesesSel = array_values(array_intersect($mesesSel, $mesesDisponibles));
 
-        $consumibles = ConsumibleTicket::query()
+        $consumibles = ConsumibleTicket::porRol($usuario)
             ->with('articulo')
-            ->when(! empty($mesesSel), function ($q) use ($mesesSel) {
-                $q->whereIn(DB::raw("to_char(consumido_at, 'YYYY-MM')"), $mesesSel);
+            ->when(! empty($mesesSel), function ($q) use ($mesesSel, $formatoMes) {
+                $q->whereIn(DB::raw($formatoMes), $mesesSel);
             })
             ->get();
 
@@ -100,9 +104,7 @@ class GastoController extends Controller
     /** Alta de insumos con precio (admin y supervisor). */
     public function storeArticulo(Request $request)
     {
-        if (! $request->user()->isAdmin() && ! $request->user()->isSupervisor()) {
-            abort(403);
-        }
+        Gate::authorize('createArticulo', ArticuloInventario::class);
 
         $datos = $request->validate([
             'nombre_articulo' => ['required', 'string', 'max:150'],

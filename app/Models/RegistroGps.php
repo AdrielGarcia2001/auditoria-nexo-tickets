@@ -38,12 +38,12 @@ class RegistroGps extends Model
     /** Ultimos puntos de todos los tecnicos (para el mapa en vivo). */
     public static function ultimasPosiciones(): array
     {
-        return DB::select(<<<'SQL'
-            SELECT DISTINCT ON (user_id)
-                user_id, ticket_id, tipo, lat, lng, precision_m, registrado_at
-            FROM registros_gps
-            ORDER BY user_id, registrado_at DESC
-        SQL);
+        return static::query()
+            ->orderByDesc('registrado_at')
+            ->get()
+            ->unique('user_id')
+            ->values()
+            ->all();
     }
 
     /**

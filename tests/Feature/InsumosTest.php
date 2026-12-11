@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Livewire\DetalleTicket;
 use App\Models\ArticuloInventario;
+use App\Models\Sitio;
+use App\Models\SupervisorZona;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\Zona;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -80,15 +83,23 @@ class InsumosTest extends TestCase
             'stock_actual' => 2,
             'stock_minimo' => 1,
         ]);
+        $zona = Zona::create(['nombre' => 'Zona prueba', 'codigo' => 'ZP']);
+        $sitio = Sitio::create(['nombre' => 'Sitio prueba', 'zona_id' => $zona->id]);
         $ticket = Ticket::create([
             'numero_orden' => 'T-STOCK',
             'clase_orden' => 'FSMA',
             'estado_workflow' => Ticket::NUEVO,
             'fecha_entrada' => now()->toDateString(),
             'prioridad' => '24 horas',
+            'sitio_id' => $sitio->id,
+        ]);
+        $supervisor = $this->usuario(User::ROLE_SUPERVISOR);
+        SupervisorZona::create([
+            'supervisor_id' => $supervisor->id,
+            'zona_id' => $zona->id,
         ]);
 
-        $this->actingAs($this->usuario(User::ROLE_SUPERVISOR));
+        $this->actingAs($supervisor);
 
         Livewire::test(DetalleTicket::class, ['ticketId' => $ticket->id])
             ->set('articuloId', $articulo->id)

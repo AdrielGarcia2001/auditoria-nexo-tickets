@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ticket;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 use OpenSpout\Common\Entity\Row;
 
@@ -15,15 +16,15 @@ class ExportarTicketsController extends Controller
     public function __invoke(Request $request)
     {
         $usuario = $request->user();
+        Gate::authorize('export', Ticket::class);
 
         $busqueda = $request->input('busqueda', $request->input('filtroBusqueda', ''));
         $estado = $request->input('estado', $request->input('filtroEstado', ''));
         $prioridad = $request->input('prioridad', $request->input('filtroPrioridad', ''));
         $area = $request->input('area', $request->input('filtroArea', ''));
 
-        $query = Ticket::query()
+        $query = Ticket::porRol($usuario)
             ->with(['sitio', 'tecnicos'])
-            ->when($usuario->isTecnico(), fn ($q) => $q->delTecnico($usuario))
             ->when($busqueda !== '', function ($q) use ($busqueda) {
                 $t = '%'.$busqueda.'%';
                 $q->where(function ($q2) use ($t) {

@@ -36,6 +36,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/tickets/crear', [TicketCrearController::class, 'store'])->name('tickets.crear.store');
 
     Route::get('/tickets/{ticket}', fn (Ticket $ticket) => view('tickets.show', compact('ticket')))
+        ->middleware('can:view,ticket')
         ->name('tickets.show');
 
     // ====== cambio obligatorio de contraseña (primer login) ======

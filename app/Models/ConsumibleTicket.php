@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -29,6 +30,11 @@ class ConsumibleTicket extends Model
     public function registradoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'registrado_por');
+    }
+
+    public function scopePorRol(Builder $q, User $user): Builder
+    {
+        return $q->whereHas('ticket', fn ($t) => $t->porRol($user));
     }
 
     /** Gasto de este consumible = cantidad * precio al momento. */

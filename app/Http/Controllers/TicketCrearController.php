@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Ticket;
 use App\Models\TicketHistorial;
 use Illuminate\Http\Request;
+use App\Models\Sitio;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /** Registro manual de tickets uno por uno (solo supervisores). */
@@ -15,10 +17,7 @@ class TicketCrearController extends Controller
     public function create()
     {
         $usuario = Auth::user();
-
-        if (! $usuario->isSupervisor()) {
-            abort(403, 'Solo los supervisores pueden crear tickets.');
-        }
+        Gate::authorize('create', Ticket::class);
 
         return view('tickets.crear', [
             'prioridades' => array_keys(Ticket::PRIORIDAD_HORAS),
@@ -64,6 +63,18 @@ class TicketCrearController extends Controller
             'ubicacion.required' => 'La ubicación es obligatoria.',
             'prioridad.required' => 'La prioridad es obligatoria.',
         ]);
+
+        Gate::authorize('create', Ticket::class);
+
+        if ($usuario->isSupervisor()) {
+            if (empty($datos['sitio_id'])) {
+                abort(403, 'Debe seleccionar un sitio de su zona autorizada.');
+            }
+            $sitio = Sitio::findOrFail($datos['sitio_id']);
+            if ($sitio->zona_id === null || ! in_array($sitio->zona_id, $usuario->zonaIds(), true)) {
+                abort(403, 'El sitio no pertenece a su zona autorizada.');
+            }
+        }
 
         $provinciaNombres = [
             'A32' => 'CHACO', 'A33' => 'CORRIENTES', 'A34' => 'ENTRE RIOS', 'A35' => 'MISIONES',

@@ -2,6 +2,21 @@
 
 namespace App\Providers;
 
+use App\Models\ArticuloInventario;
+use App\Models\ConsumibleTicket;
+use App\Models\ImportacionExcel;
+use App\Models\RegistroGps;
+use App\Models\Sitio;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Policies\ArticuloInventarioPolicy;
+use App\Policies\ConsumibleTicketPolicy;
+use App\Policies\ImportacionPolicy;
+use App\Policies\RegistroGpsPolicy;
+use App\Policies\SitioPolicy;
+use App\Policies\TicketPolicy;
+use App\Policies\UserPolicy;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::policy(Ticket::class, TicketPolicy::class);
+        Gate::policy(Sitio::class, SitioPolicy::class);
+        Gate::policy(ConsumibleTicket::class, ConsumibleTicketPolicy::class);
+        Gate::policy(RegistroGps::class, RegistroGpsPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(ArticuloInventario::class, ArticuloInventarioPolicy::class);
+        Gate::policy(ImportacionExcel::class, ImportacionPolicy::class);
     }
 }

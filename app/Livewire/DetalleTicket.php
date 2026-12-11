@@ -13,6 +13,7 @@ use App\Services\Google\GoogleDriveService;
 use App\Services\Tickets\FlujoTicketService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -79,7 +80,9 @@ class DetalleTicket extends Component
     public function mount(int $ticketId): void
     {
         $this->ticketId = $ticketId;
-        $this->tecnicosSeleccionados = $this->ticket()->tecnicos()->pluck('users.id')->all();
+        $ticket = $this->ticket();
+        Gate::authorize('view', $ticket);
+        $this->tecnicosSeleccionados = $ticket->tecnicos()->pluck('users.id')->all();
     }
 
     // ======================================================================
@@ -89,12 +92,9 @@ class DetalleTicket extends Component
     /** Abre el modal de edicion con los valores actuales del ticket. */
     public function abrirEditar(): void
     {
-        if (! Auth::user()?->puedeGestionar()) {
-            $this->errorAccion = 'Solo supervisores y administradores pueden editar el ticket.';
-            return;
-        }
-
         $t = $this->ticket();
+        Gate::authorize('update', $t);
+
         $this->edit_texto_breve = (string) ($t->texto_breve ?? '');
         $this->edit_descripcion = (string) ($t->descripcion ?? '');
         $this->edit_ubicacion = (string) ($t->ubicacion ?? '');
@@ -157,10 +157,7 @@ class DetalleTicket extends Component
     /** Guarda los cambios y registra el historial. */
     public function guardarEdicion(): void
     {
-        if (! Auth::user()?->puedeGestionar()) {
-            $this->errorAccion = 'Solo supervisores y administradores pueden editar el ticket.';
-            return;
-        }
+        Gate::authorize('update', $this->ticket());
 
         $this->validate([
             'edit_texto_breve' => ['required', 'string', 'max:255'],
@@ -225,6 +222,7 @@ class DetalleTicket extends Component
     public function resolver(): void
     {
         $this->errorAccion = null;
+        Gate::authorize('resolve', $this->ticket());
 
         try {
             $this->flujo()->resolver(
@@ -245,6 +243,7 @@ class DetalleTicket extends Component
     public function cerrar(): void
     {
         $this->errorAccion = null;
+        Gate::authorize('close', $this->ticket());
 
         try {
             $this->flujo()->cerrar(
@@ -264,6 +263,7 @@ class DetalleTicket extends Component
     public function reabrir(): void
     {
         $this->errorAccion = null;
+        Gate::authorize('reopen', $this->ticket());
 
         try {
             $this->flujo()->reabrir(
@@ -286,6 +286,7 @@ class DetalleTicket extends Component
     public function guardarAsignacion(): void
     {
         $this->errorAccion = null;
+        Gate::authorize('assign', $this->ticket());
 
         $usuario = Auth::user();
 
@@ -314,6 +315,8 @@ class DetalleTicket extends Component
 
     public function agregarComentario(): void
     {
+        Gate::authorize('comment', $this->ticket());
+
         $texto = trim($this->nuevoComentario);
         if ($texto === '') {
             return;
@@ -334,11 +337,7 @@ class DetalleTicket extends Component
     {
         $this->errorAccion = null;
 
-        // solo tecnicos pueden subir fotos
-        if (! Auth::user()?->isTecnico()) {
-            $this->errorAccion = 'Solo los técnicos pueden subir fotos.';
-            return;
-        }
+        Gate::authorize('uploadPhoto', $this->ticket());
 
         try {
             $this->validate(['foto' => ['required', 'image', 'max:10240']]);
@@ -439,10 +438,7 @@ class DetalleTicket extends Component
     {
         $this->errorAccion = null;
 
-        if (! Auth::user()?->puedeGestionar()) {
-            $this->errorAccion = 'Solo supervisores y administradores pueden registrar insumos.';
-            return;
-        }
+        Gate::authorize('registerConsumible', $this->ticket());
 
         $this->validate([
             'articuloId' => ['required', 'exists:articulos_inventario,id'],
@@ -483,6 +479,7 @@ class DetalleTicket extends Component
     public function render()
     {
         $ticket = $this->ticket();
+        Gate::authorize('view', $ticket);
         $usuario = Auth::user();
 
         if ($usuario->isSupervisor()) {
