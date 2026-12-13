@@ -9,7 +9,7 @@
             <p class="text-sm text-slate-500">Todos los tickets importados del Excel de Formosa.</p>
         </div>
         <div class="flex gap-2 flex-wrap">
-            @if (auth()->user()->isSupervisor())
+            @if (auth()->user()->isAdmin() || auth()->user()->isSupervisor())
                 <a href="{{ route('tickets.crear') }}"
                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
                     📝 Nuevo ticket

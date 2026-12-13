@@ -262,14 +262,15 @@ class FotografiasB3Test extends TestCase
         $this->assertSame(0, TicketFoto::count());
     }
 
-    public function test_supervisor_admin_auditor_y_tecnico_no_asignado_no_pueden_cargar(): void
+    public function test_supervisor_y_auditor_no_pueden_subir_fotos_pero_admin_si(): void
     {
         [$ticket, $sup, $tecnico] = $this->escenario();
         $admin = $this->usuario(User::ROLE_ADMIN);
         $auditor = $this->usuario(User::ROLE_AUDITOR);
         $noAsignado = $this->usuario(User::ROLE_TECNICO);
 
-        foreach ([$sup, $admin, $auditor] as $actor) {
+        // Supervisor y auditor NO pueden subir fotografias.
+        foreach ([$sup, $auditor] as $actor) {
             Livewire::actingAs($actor)
                 ->test(\App\Livewire\DetalleTicket::class, ['ticketId' => $ticket->id])
                 ->set('fotos', [$this->imagen('x.jpg')])
@@ -277,11 +278,20 @@ class FotografiasB3Test extends TestCase
                 ->assertForbidden();
         }
 
+        // El administrador SÍ puede subir fotografias (nuevo permiso otorgado).
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\DetalleTicket::class, ['ticketId' => $ticket->id])
+            ->set('fotos', [$this->imagen('x.jpg')])
+            ->call('subirFotos')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, TicketFoto::where('ticket_id', $ticket->id)->count());
+        $this->assertSame($admin->id, TicketFoto::first()->user_id);
+
+        // Tecnico no asignado tampoco puede ver el ticket.
         $this->actingAs($noAsignado)
             ->get(route('tickets.show', $ticket))
             ->assertForbidden();
-
-        $this->assertSame(0, TicketFoto::count());
     }
 
     private function subirUna(Ticket $ticket, User $tecnico): TicketFoto

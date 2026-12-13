@@ -209,8 +209,8 @@
                 @endif
             </div>
 
-            {{-- fotos (solo tecnicos): camara PWA + galeria multiple, con seleccion previa --}}
-            @if ($usuario->isTecnico())
+            {{-- fotos (tecnicos y admin): camara PWA + galeria multiple, con seleccion previa --}}
+            @if ($usuario->isTecnico() || $usuario->isAdmin())
                 <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                     <h2 class="font-semibold text-slate-900">📷 Fotos</h2>
                     @if ($ticket->fotos->isNotEmpty())
@@ -302,8 +302,8 @@
                 </div>
             @endif
 
-            {{-- fotografias (solo lectura para no tecnicos: admin/supervisor/auditor) --}}
-            @if (! $usuario->isTecnico() && $ticket->fotos->isNotEmpty())
+            {{-- fotografias (solo lectura para no tecnicos ni admin: supervisor/auditor) --}}
+            @if (! $usuario->isTecnico() && ! $usuario->isAdmin() && $ticket->fotos->isNotEmpty())
                 <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                     <h2 class="font-semibold text-slate-900">📷 Fotos</h2>
                     <div class="mt-2 grid grid-cols-3 gap-2">

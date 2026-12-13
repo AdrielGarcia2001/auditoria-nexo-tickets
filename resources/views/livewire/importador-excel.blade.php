@@ -20,32 +20,34 @@
         </div>
     </div>
 
-    {{-- 2) ELEGIR HOJA --}}
+    {{-- 2) ELEGIR HOJAS --}}
     @if ($hojas)
         <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-            <h2 class="font-semibold text-slate-900">2. Elegí la hoja</h2>
+            <h2 class="font-semibold text-slate-900">2. Elegí las hojas</h2>
+            <p class="mt-1 text-sm text-slate-500">Seleccioná una o más hojas para importar.</p>
             <div class="mt-3 flex flex-wrap gap-2">
-                @foreach ($hojas as $nombre => $filas)
+                @foreach ($hojas as $nombre => $cantidadFilas)
                     @php($esTicket = in_array($nombre, \App\Services\Importacion\ImportadorTickets::HOJAS_TICKETS, true))
-                    <button wire:click="seleccionarHoja('{{ $nombre }}')"
-                            class="rounded-full px-3 py-1.5 text-sm ring-1 transition
-                                   {{ $hojaSeleccionada === $nombre ? 'bg-slate-900 text-white ring-slate-900' : ($esTicket ? 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50' : 'bg-slate-50 text-slate-400 ring-slate-200') }}">
-                        {{ $nombre }} <span class="ml-1 text-xs opacity-70">({{ $filas }})</span>
-                        @unless($esTicket) <span class="ml-1 text-xs">· no es ticket</span> @endunless
-                    </button>
+                    <label class="flex items-center gap-2 rounded-full px-3 py-1.5 ring-1 transition cursor-pointer
+                           {{ in_array($nombre, $hojasSeleccionadas) ? 'bg-slate-900 text-white ring-slate-900' : ($esTicket ? 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50' : 'bg-slate-50 text-slate-400 ring-slate-200') }}">
+                        <input type="checkbox" wire:model="hojasSeleccionadas" value="{{ $nombre }}"
+                               class="rounded text-slate-900 ring-offset-white focus:ring-slate-900">
+                        {{ $nombre }} <span class="ml-1 text-xs opacity-70">({{ $cantidadFilas }})</span>
+                        @unless($esTicket) <span class="ml-1 text-xs text-slate-500">· no es ticket</span> @endunless
+                    </label>
                 @endforeach
             </div>
         </div>
     @endif
 
     {{-- 3) PREVIEW --}}
-    @if ($hojaSeleccionada && $columnas)
+    @if (count($hojasSeleccionadas) > 0 && $columnas)
         <div class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 class="font-semibold text-slate-900">3. Revisá los datos</h2>
                     <p class="text-sm text-slate-500">
-                        Hoja <strong>{{ $hojaSeleccionada }}</strong> · {{ number_format($totalFilas, 0, ',', '.') }} filas en el Excel
+                        Hoja <strong>{{ $hojasSeleccionadas[0] ?? '—' }}</strong>{{ count($hojasSeleccionadas) > 1 ? ' (y otras '.(count($hojasSeleccionadas)-1).')' : '' }} · {{ number_format($totalFilas, 0, ',', '.') }} filas en el Excel
                         @if ($ignoradas) · {{ $ignoradas }} fila(s) vacías o sin N° de orden ignoradas @endif
                         @if ($nuevos) · <span class="text-emerald-600">{{ $nuevos }} nuevo(s)</span> @endif
                         @if ($modificados) · <span class="text-amber-600">{{ $modificados }} con cambios (se actualizarán)</span> @endif
@@ -62,7 +64,7 @@
                         </span>
                         <button wire:click="reiniciar" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Importar otra hoja</button>
                     @else
-                        <button wire:click="importar" wire:loading.attr="disabled" @unless($totalFilas) disabled @endunless
+                        <button wire:click="importar" wire:loading.attr="disabled" @unless(count($hojasSeleccionadas) > 0) disabled @endunless
                                 class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
                             <span wire:loading.remove wire:target="importar">⬇️ Importar {{ number_format($totalFilas, 0, ',', '.') }} tickets</span>
                             <span wire:loading wire:target="importar">⏳ Importando…</span>

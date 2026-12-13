@@ -94,7 +94,7 @@ class TicketPolicy
 
     public function uploadPhoto(User $user, Ticket $ticket): bool
     {
-        return $user->isTecnico() && $ticket->tecnicos()->whereKey($user->id)->exists();
+        return $user->isAdmin() || ($user->isTecnico() && $ticket->tecnicos()->whereKey($user->id)->exists());
     }
 
 

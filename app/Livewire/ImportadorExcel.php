@@ -26,7 +26,8 @@ class ImportadorExcel extends Component
     /** @var array<string, int> hojas del archivo => filas */
     public array $hojas = [];
 
-    public ?string $hojaSeleccionada = null;
+    /** @var array<int, string> hojas seleccionadas para importar */
+    public array $hojasSeleccionadas = [];
 
     /** @var array<int, string> encabezados tal cual el Excel */
     public array $columnas = [];
@@ -87,27 +88,40 @@ class ImportadorExcel extends Component
         }
 
         try {
-            $this->hojas = $this->importador()->hojas($ruta);
+            $this->hojas = (array) $this->importador()->hojas($ruta);
         } catch (\Throwable $e) {
             $this->addError('archivo', 'No se pudo leer el archivo: '.$e->getMessage());
             return;
         }
 
-        $this->hojaSeleccionada = collect(ImportadorTickets::HOJAS_TICKETS)
-            ->first(fn ($h) => isset($this->hojas[$h]))
-            ?? array_key_first($this->hojas);
+        // Auto-seleccionar hojas de tickets; si ninguna coincide, la primera hoja
+        $hojasTicket = collect(ImportadorTickets::HOJAS_TICKETS)
+            ->filter(fn ($h) => isset($this->hojas[$h]))
+            ->keys()
+            ->all();
+
+        $this->hojasSeleccionadas = $hojasTicket !== []
+            ? $hojasTicket
+            : ([array_key_first($this->hojas) ?? null]);
+        $this->hojasSeleccionadas = array_values(array_filter($this->hojasSeleccionadas));
 
         $this->resultado = null;
         $this->prepararPreview($ruta);
     }
 
-    public function seleccionarHoja(string $hoja): void
+    public function toggleHoja(string $hoja): void
     {
         if (! isset($this->hojas[$hoja])) {
             return;
         }
 
-        $this->hojaSeleccionada = $hoja;
+        if (in_array($hoja, $this->hojasSeleccionadas, true)) {
+            $this->hojasSeleccionadas = array_values(array_diff($this->hojasSeleccionadas, [$hoja]));
+        } else {
+            $this->hojasSeleccionadas[] = $hoja;
+            $this->hojasSeleccionadas = array_values(array_unique($this->hojasSeleccionadas));
+        }
+
         $this->resultado = null;
 
         $ruta = $this->archivo?->getRealPath();
@@ -118,82 +132,112 @@ class ImportadorExcel extends Component
             return;
         }
 
-        $this->prepararPreview($ruta);
+        if (count($this->hojasSeleccionadas) > 0) {
+            $this->prepararPreview($ruta);
+        } else {
+            $this->columnas = [];
+            $this->filas = [];
+            $this->totalFilas = 0;
+            $this->filasMostradas = 0;
+            $this->tokenPreview = null;
+        }
     }
 
     public function importar(): void
     {
-        if (! $this->hojaSeleccionada || ! $this->tokenPreview || ! $this->hashArchivo) {
+        if (count($this->hojasSeleccionadas) === 0 || ! $this->hashArchivo) {
             return;
         }
 
         $this->importando = true;
 
         try {
-            $datos = $this->leerDatosPreview();
-            $filas = $datos['filas'] ?? [];
+            $totalImportados = 0;
+            $totalModificados = 0;
+            $totalSinCambios = 0;
+            $totalFilasProcesadas = 0;
+            $todosFallidos = [];
 
-            // clasificar: nuevos | modificados (con cambios) | sin cambios
-            $nuevos = [];
-            $modificados = [];
-            $sinCambios = 0;
-
-            foreach ($filas as $fila) {
-                $numeroOrden = $fila['numero_orden'] ?? '';
-                $ubicacion = $fila['ubicacion'] ?? '';
-                $fechaEntrada = $fila['fecha_entrada'] ?? null;
-
-                $existe = Ticket::query()
-                    ->where('numero_orden', $numeroOrden)
-                    ->when($ubicacion, fn ($q) => $q->where('ubicacion', $ubicacion))
-                    ->when($fechaEntrada, fn ($q) => $q->whereDate('fecha_entrada', $fechaEntrada))
-                    ->first();
-
-                if (! $existe) {
-                    $nuevos[] = $fila;
-                } elseif ($this->importador()->esIgual($existe, $fila)) {
-                    $sinCambios++;
-                } else {
-                    $modificados[] = ['ticket' => $existe, 'fila' => $fila];
+            foreach ($this->hojasSeleccionadas as $hoja) {
+                $ruta = $this->archivo?->getRealPath();
+                if (! $ruta || ! is_file($ruta)) {
+                    $this->resetArchivo();
+                    $this->addError('archivo', 'El archivo ya no está disponible, subilo de nuevo.');
+                    return;
                 }
-            }
 
-            $this->nuevos = count($nuevos);
-            $this->modificados = count($modificados);
-            $this->sinCambios = $sinCambios;
+                $datos = $this->importador()->parsear($ruta, $hoja);
+                $filas = $datos['filas'] ?? [];
+                $totalFilasProcesadas += count($filas);
 
-            $resultado = $this->importador()->importar(
-                $nuevos,
-                auth()->user(),
-                $this->hojaSeleccionada
-            );
+                // clasificar: nuevos | modificados (con cambios) | sin cambios
+                $nuevos = [];
+                $modificados = [];
+                $sinCambios = 0;
 
-            $cambiosAplicados = 0;
-            foreach ($modificados as $item) {
-                if ($this->importador()->aplicarCambios(
-                    $item['ticket'],
-                    $item['fila'],
+                foreach ($filas as $fila) {
+                    $numeroOrden = $fila['numero_orden'] ?? '';
+                    $ubicacion = $fila['ubicacion'] ?? '';
+                    $fechaEntrada = $fila['fecha_entrada'] ?? null;
+
+                    $existe = Ticket::query()
+                        ->where('numero_orden', $numeroOrden)
+                        ->when($ubicacion, fn ($q) => $q->where('ubicacion', $ubicacion))
+                        ->when($fechaEntrada, fn ($q) => $q->whereDate('fecha_entrada', $fechaEntrada))
+                        ->first();
+
+                    if (! $existe) {
+                        $nuevos[] = $fila;
+                    } elseif ($this->importador()->esIgual($existe, $fila)) {
+                        $sinCambios++;
+                    } else {
+                        $modificados[] = ['ticket' => $existe, 'fila' => $fila, 'hoja' => $hoja];
+                    }
+                }
+
+                $resultado = $this->importador()->importar(
+                    $nuevos,
                     auth()->user(),
-                    $this->hojaSeleccionada
-                )) {
-                    $cambiosAplicados++;
-                }
-            }
+                    $hoja
+                );
 
-            $resultado['modificados'] = $cambiosAplicados;
-            $resultado['sin_cambios'] = $sinCambios;
+                $cambiosAplicados = 0;
+                foreach ($modificados as $item) {
+                    if ($this->importador()->aplicarCambios(
+                        $item['ticket'],
+                        $item['fila'],
+                        auth()->user(),
+                        $item['hoja']
+                    )) {
+                        $cambiosAplicados++;
+                    }
+                }
+
+                $totalImportados += $resultado['importados'];
+                $totalModificados += $cambiosAplicados;
+                $totalSinCambios += $sinCambios;
+                $todosFallidos = array_merge($todosFallidos, $resultado['fallidos'] ?? []);
+            }
 
             ImportacionExcel::create([
                 'nombre_archivo' => $this->archivo?->getClientOriginalName() ?? 'archivo.xlsx',
                 'hash_archivo' => $this->hashArchivo,
                 'usuario_id' => auth()->id(),
-                'total_filas' => count($filas),
-                'importados' => $resultado['importados'],
+                'total_filas' => $totalFilasProcesadas,
+                'importados' => $totalImportados,
                 'importado_at' => now(),
             ]);
 
-            $this->resultado = $resultado;
-            unset($resultado);
+            $this->resultado = [
+                'importados' => $totalImportados,
+                'modificados' => $totalModificados,
+                'sin_cambios' => $totalSinCambios,
+                'fallidos' => $todosFallidos,
+            ];
+
+            $this->nuevos = $totalImportados;
+            $this->modificados = $totalModificados;
+            $this->sinCambios = $totalSinCambios;
 
             @unlink($this->rutaDatos());
         } catch (\Throwable $e) {
@@ -216,7 +260,7 @@ class ImportadorExcel extends Component
             }
         }
 
-        $this->reset(['archivo', 'hojas', 'hojaSeleccionada', 'columnas', 'filas',
+        $this->reset(['archivo', 'hojas', 'hojasSeleccionadas', 'columnas', 'filas',
             'totalFilas', 'ignoradas', 'duplicados', 'tokenPreview', 'resultado',
             'nuevos', 'modificados', 'sinCambios', 'hashArchivo']);
         $this->resetValidation();
@@ -251,7 +295,7 @@ class ImportadorExcel extends Component
     private function prepararPreview(string $ruta): void
     {
         try {
-            $parseo = $this->importador()->parsear($ruta, (string) $this->hojaSeleccionada);
+            $parseo = $this->importador()->parsear($ruta, (string) ($this->hojasSeleccionadas[0] ?? ''));
         } catch (\Throwable $e) {
             $this->addError('archivo', $e->getMessage());
             return;
@@ -273,7 +317,7 @@ class ImportadorExcel extends Component
             $this->rutaDatos(),
             json_encode([
                 'filas' => $parseo['filas'],
-                'hoja' => $this->hojaSeleccionada,
+                'hoja' => ($this->hojasSeleccionadas[0] ?? null),
                 'usuario_id' => auth()->id(),
             ], JSON_UNESCAPED_UNICODE)
         );
@@ -316,7 +360,7 @@ class ImportadorExcel extends Component
 
     private function resetArchivo(): void
     {
-        $this->reset(['archivo', 'hojas', 'hojaSeleccionada', 'columnas', 'filas',
+        $this->reset(['archivo', 'hojas', 'hojasSeleccionadas', 'columnas', 'filas',
             'totalFilas', 'ignoradas', 'duplicados', 'tokenPreview',
             'nuevos', 'modificados', 'sinCambios', 'hashArchivo']);
         $this->resetValidation();

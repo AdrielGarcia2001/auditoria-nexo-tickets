@@ -83,7 +83,7 @@ class ImportadorExcelSeguridadTest extends TestCase
         $componente = $livewire->instance();
         $componente->tokenPreview = $token;
         $componente->hashArchivo = 'hash-prueba';
-        $componente->hojaSeleccionada = 'Hoja1';
+        $componente->hojasSeleccionadas = ['Hoja1'];
 
         $componente->importar();
 

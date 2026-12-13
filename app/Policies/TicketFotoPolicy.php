@@ -14,6 +14,11 @@ class TicketFotoPolicy
      */
     public function deletePhoto(User $user, TicketFoto $foto): bool
     {
+        if ($user->isAdmin()) {
+            $ticket = $foto->ticket;
+            return $ticket && ! $ticket->esCerrado() && ! $ticket->esDocumentacionCompleta();
+        }
+
         if (! $user->isTecnico() || (int) $foto->user_id !== (int) $user->id) {
             return false;
         }
