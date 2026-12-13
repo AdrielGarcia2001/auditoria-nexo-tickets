@@ -13,20 +13,32 @@ class DashboardController extends Controller
     {
         $usuario = Auth::user();
 
+        $nuevos = Ticket::porRol($usuario)->where('estado_workflow', Ticket::NUEVO)->count();
+        $resueltos = Ticket::porRol($usuario)->where('estado_workflow', Ticket::RESUELTO)->count();
+        $cerrados = Ticket::porRol($usuario)->where('estado_workflow', Ticket::CERRADO)->count();
+        $vencidos = Ticket::porRol($usuario)
+            ->whereNotNull('sla_vencimiento')
+            ->where('sla_vencimiento', '<', now())
+            ->where('estado_workflow', '!=', Ticket::CERRADO)
+            ->count();
+        $porVencer = Ticket::porRol($usuario)
+            ->whereNotNull('sla_vencimiento')
+            ->whereBetween('sla_vencimiento', [now(), now()->addDay()])
+            ->where('estado_workflow', '!=', Ticket::CERRADO)
+            ->count();
+
+        $totalActivos = $nuevos + $resueltos + $vencidos + $porVencer;
+        $cumplimientoSla = $totalActivos > 0
+            ? round((($totalActivos - $vencidos) / $totalActivos) * 100, 1)
+            : 100;
+
         $stats = [
-            'nuevos' => Ticket::porRol($usuario)->where('estado_workflow', Ticket::NUEVO)->count(),
-            'resueltos' => Ticket::porRol($usuario)->where('estado_workflow', Ticket::RESUELTO)->count(),
-            'cerrados' => Ticket::porRol($usuario)->where('estado_workflow', Ticket::CERRADO)->count(),
-            'vencidos' => Ticket::porRol($usuario)
-                ->whereNotNull('sla_vencimiento')
-                ->where('sla_vencimiento', '<', now())
-                ->where('estado_workflow', '!=', Ticket::CERRADO)
-                ->count(),
-            'por_vencer' => Ticket::porRol($usuario)
-                ->whereNotNull('sla_vencimiento')
-                ->whereBetween('sla_vencimiento', [now(), now()->addDay()])
-                ->where('estado_workflow', '!=', Ticket::CERRADO)
-                ->count(),
+            'nuevos' => $nuevos,
+            'resueltos' => $resueltos,
+            'cerrados' => $cerrados,
+            'vencidos' => $vencidos,
+            'por_vencer' => $porVencer,
+            'cumplimiento_sla' => $cumplimientoSla,
             'alertas_sin_leer' => AlertaSla::whereNull('leida_at')
                 ->when($usuario->isSupervisor(), fn ($q) => $q->whereHas('ticket.sitio.zona', fn ($z) => $z->whereIn('id', $usuario->zonaIds())))
                 ->when($usuario->isTecnico(), fn ($q) => $q->whereHas('ticket.tecnicos', fn ($t) => $t->whereKey($usuario->id)))

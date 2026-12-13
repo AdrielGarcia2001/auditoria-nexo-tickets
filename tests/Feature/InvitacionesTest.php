@@ -139,8 +139,7 @@ class InvitacionesTest extends TestCase
             'token' => $token,
             'password' => 'NuevaContraseña123',
             'password_confirmation' => 'NuevaContraseña123',
-        ])
-            ->assertRedirect(route('login'))
+        ])->assertRedirect(route('login'))
             ->with('exito');
 
         // Verificar que el usuario quedó activado
@@ -597,6 +596,80 @@ class InvitacionesTest extends TestCase
 
         // Sin llamar a enviar(), la invitación debe seguir en pendiente
         $this->assertSame(Invitacion::ESTADO_PENDIENTE, $resultado['invitacion']->fresh()->estado);
+    }
+
+    // ==================== PRUEBAS DE FALLO DE ENVÍO DE CORREO ====================
+
+    public function test_fallo_de_envio_no_marca_invitacion_como_enviada(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+        $usuario = $this->tecnico();
+
+        // Crear invitación
+        $resultado = $this->servicioInvitacion()->crear([
+            'usuario_id' => $usuario->id,
+            'email' => $usuario->email,
+            'generado_por' => $admin->id,
+        ]);
+
+        // Configurar Mail para lanzar excepción al enviar
+        Mail::shouldReceive('send')->andThrow(new \Exception('Error de envío de correo'));
+        Mail::shouldReceive('sendNow')->andThrow(new \Exception('Error de envío de correo'));
+
+        try {
+            $this->servicioInvitacion()->enviar($resultado['invitacion']->id, $resultado['token_plano']);
+        } catch (\Exception $e) {
+            // Esperado: fallo de envío
+        }
+
+        // Verificar que la invitación NO quedó como enviada
+        $this->assertSame(Invitacion::ESTADO_PENDIENTE, $resultado['invitacion']->fresh()->estado);
+    }
+
+    public function test_reintento_despues_de_fallo_de_envio(): void
+    {
+        Mail::fake();
+
+        $admin = $this->admin();
+        $usuario = $this->tecnico();
+
+        // Crear invitación
+        $resultado = $this->servicioInvitacion()->crear([
+            'usuario_id' => $usuario->id,
+            'email' => $usuario->email,
+            'generado_por' => $admin->id,
+        ]);
+
+        // Primera intento: falla el envío
+        $fallarPrimeraVez = true;
+        Mail::shouldReceive('to')->andReturnUsing(function ($address, $name = null) use (&$fallarPrimeraVez) {
+            if ($fallarPrimeraVez) {
+                $fallarPrimeraVez = false;
+                throw new \Exception('Error de envío de correo');
+            }
+            return new class {
+                public function send($callback = null) {
+                    return null;
+                }
+            };
+        });
+
+        try {
+            $this->servicioInvitacion()->enviar($resultado['invitacion']->id, $resultado['token_plano']);
+        } catch (\Exception $e) {
+            // Esperado: fallo de envío
+        }
+
+        // Verificar que sigue en pendiente
+        $this->assertSame(Invitacion::ESTADO_PENDIENTE, $resultado['invitacion']->fresh()->estado);
+
+        // Segundo intento: enviar correctamente
+        $this->servicioInvitacion()->enviar($resultado['invitacion']->id, $resultado['token_plano']);
+
+        // Verificar que ahora sí está enviada
+        $this->assertSame(Invitacion::ESTADO_ENVIADA, $resultado['invitacion']->fresh()->estado);
     }
 
     // ==================== PRUEBAS DE UNICIDAD ====================

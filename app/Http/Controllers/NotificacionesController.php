@@ -28,4 +28,11 @@ class NotificacionesController extends Controller
 
         return back()->with('exito', 'Notificacion marcada como leida.');
     }
+
+    public function marcarTodasLeidas(Request $request)
+    {
+        Auth::user()->unreadNotifications()->update(['read_at' => now()]);
+
+        return back()->with('exito', 'Todas las notificaciones fueron marcadas como leidas.');
+    }
 }

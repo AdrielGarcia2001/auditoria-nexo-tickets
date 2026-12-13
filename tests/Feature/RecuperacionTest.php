@@ -136,6 +136,36 @@ class RecuperacionTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_auditoria_de_solicitud_no_contiene_token_plano(): void
+    {
+        $usuario = $this->tecnico([
+            'activo' => true,
+            'estado_cuenta' => User::ESTADO_ACTIVA,
+        ]);
+
+        $resultado = $this->servicioRecuperacion()->solicitar([
+            'email' => $usuario->email,
+            'motivo' => 'Solicitud de recuperación de contraseña',
+        ]);
+
+        // Verificar que se registró la auditoría
+        $this->assertDatabaseHas('auditorias_usuarios', [
+            'usuario_id' => $usuario->id,
+            'accion' => 'solicitar_recuperacion',
+        ]);
+
+        // Obtener la auditoría y verificar que no contiene el token plano
+        $auditoria = \App\Models\AuditoriaUsuario::where('usuario_id', $usuario->id)
+            ->where('accion', 'solicitar_recuperacion')
+            ->latest()
+            ->first();
+
+        $this->assertNotNull($auditoria);
+        $detallesJson = json_encode($auditoria->detalles);
+        $this->assertStringNotContainsString($resultado['token_plano'], $detallesJson);
+        $this->assertStringNotContainsString(hash('sha256', $resultado['token_plano']), $detallesJson);
+    }
+
     // ==================== COMPLETAR RECUPERACIÓN ====================
 
     public function test_token_valido_permite_cambiar_contraseña(): void
@@ -418,7 +448,9 @@ class RecuperacionTest extends TestCase
         ]);
     }
 
-        public function test_sesion_anterior_se_invalida_despues_de_cambiar_contrasena(): void
+    // ==================== PRUEBAS DE INVALIDACIÓN DE SESIONES ====================
+
+    public function test_sesion_anterior_se_invalida_despues_de_cambiar_contrasena(): void
     {
         Mail::fake();
 
@@ -430,6 +462,11 @@ class RecuperacionTest extends TestCase
         // Crear sesión real para el usuario mediante petición de login
         $this->actingAs($usuario);
         $this->get(route('dashboard'))->assertOk();
+
+        // Verificar que existe sesión en la tabla sessions
+        $this->assertDatabaseHas('sessions', [
+            'user_id' => $usuario->id,
+        ]);
 
         // Solicitar y completar recuperación de contraseña
         $resultado = $this->servicioRecuperacion()->solicitar([
@@ -449,7 +486,9 @@ class RecuperacionTest extends TestCase
 
         // Verificar que la sesión anterior quedó invalidada (la sesión de la
         // base de datos fue eliminada por el servicio de recuperación)
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertDatabaseMissing('sessions', [
+            'user_id' => $usuario->id,
+        ]);
     }
 
     public function test_sesiones_de_otros_usuarios_no_se_ven_afectadas_despues_de_recuperacion(): void
@@ -469,6 +508,11 @@ class RecuperacionTest extends TestCase
         $this->actingAs($otroUsuario);
         $this->get(route('dashboard'))->assertOk();
 
+        // Verificar que el otro usuario tiene sesión en la base de datos
+        $this->assertDatabaseHas('sessions', [
+            'user_id' => $otroUsuario->id,
+        ]);
+
         // El usuario solicita recuperación
         $resultado = $this->servicioRecuperacion()->solicitar([
             'email' => $usuario->email,
@@ -486,8 +530,9 @@ class RecuperacionTest extends TestCase
         ])->assertRedirect(route('login'));
 
         // Verificar que la sesión del otro usuario sigue activa
-        $this->actingAs($otroUsuario);
-        $this->get(route('dashboard'))->assertOk();
+        $this->assertDatabaseHas('sessions', [
+            'user_id' => $otroUsuario->id,
+        ]);
     }
 
     public function test_recuperacion_fallida_no_invalida_sesiones(): void
@@ -502,6 +547,11 @@ class RecuperacionTest extends TestCase
         // Crear sesión para el usuario
         $this->actingAs($usuario);
         $this->get(route('dashboard'))->assertOk();
+
+        // Verificar que existe sesión en la tabla
+        $this->assertDatabaseHas('sessions', [
+            'user_id' => $usuario->id,
+        ]);
 
         $resultado = $this->servicioRecuperacion()->solicitar([
             'email' => $usuario->email,
@@ -520,7 +570,9 @@ class RecuperacionTest extends TestCase
         ])->assertSessionHasErrors('password');
 
         // Verificar que las sesiones del usuario NO fueron eliminadas
-        $this->get(route('dashboard'))->assertOk();
+        $this->assertDatabaseHas('sessions', [
+            'user_id' => $usuario->id,
+        ]);
     }
 
     // ==================== PRUEBAS DE TEXTO PLANO NO SE REGISTRA ====================

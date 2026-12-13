@@ -5,42 +5,42 @@
 @section('content')
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900">🗺️ Mapa en vivo</h1>
-            <p class="text-sm text-slate-500">
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">🗺️ Mapa en vivo</h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400">
                 Posición de la cuadrilla técnica en tiempo real (PostGIS + Reverb).
             </p>
         </div>
         <div class="flex gap-2">
             <button id="btn-checkin"
-                    class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                    class="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors active:scale-95">
                 ✅ Check-in
             </button>
             <button id="btn-checkout"
-                    class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                    class="rounded-xl bg-red-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-red-500/20 hover:bg-red-400 transition-colors active:scale-95">
                 🏁 Check-out
             </button>
             <button id="btn-tracking"
-                    class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                    class="rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-cy-500/20 hover:bg-cy-400 transition-colors active:scale-95">
                 📍 Enviar posición
             </button>
         </div>
     </div>
 
-    <div id="mapa" class="h-[70vh] w-full rounded-xl bg-slate-200 shadow-sm ring-1 ring-slate-200"></div>
+    <div id="mapa" class="h-[70vh] w-full rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 shadow-lg"></div>
 
-    <div id="estado-gps" class="mt-3 text-sm text-slate-500">Esperando ubicación…</div>
-    <div id="pendientes-sync" class="mt-1 hidden text-sm font-medium text-amber-700"></div>
+    <div id="estado-gps" class="mt-3 text-sm text-slate-500 dark:text-slate-400">Esperando ubicación…</div>
+    <div id="pendientes-sync" class="mt-1 hidden text-sm font-medium text-amber-600 dark:text-amber-400"></div>
 
     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <h2 class="font-semibold text-slate-900">Técnicos en línea</h2>
-            <ul id="lista-tecnicos" class="mt-2 space-y-1 text-sm text-slate-600">
-                <li class="text-slate-400">Cargando…</li>
+        <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-4 shadow-lg">
+            <h2 class="font-semibold text-slate-900 dark:text-white">Técnicos en línea</h2>
+            <ul id="lista-tecnicos" class="mt-2 space-y-1 text-sm text-slate-500 dark:text-slate-400">
+                <li class="text-slate-500">Cargando…</li>
             </ul>
         </div>
-        <div class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <h2 class="font-semibold text-slate-900">Km recorridos (hoy)</h2>
-            <div id="km-info" class="mt-2 text-sm text-slate-600">—</div>
+        <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-4 shadow-lg">
+            <h2 class="font-semibold text-slate-900 dark:text-white">Km recorridos (hoy)</h2>
+            <div id="km-info" class="mt-2 text-sm text-slate-500 dark:text-slate-400">—</div>
         </div>
     </div>
 
@@ -72,9 +72,9 @@
                 }
 
                 function colorPorTipo(tipo) {
-                    if (tipo === 'check_in') return '#16a34a';
-                    if (tipo === 'check_out') return '#dc2626';
-                    return '#2563eb';
+                    if (tipo === 'check_in') return '#10b981';
+                    if (tipo === 'check_out') return '#ef4444';
+                    return '#22d3ee';
                 }
 
                 function ponerMarcador(p) {
@@ -101,19 +101,17 @@
 
                 function actualizarLista(data) {
                     const ul = document.getElementById('lista-tecnicos');
-                    if (!data.length) { ul.innerHTML = '<li class="text-slate-400">Sin posiciones todavía.</li>'; return; }
+                    if (!data.length) { ul.innerHTML = '<li class="text-slate-500">Sin posiciones todavía.</li>'; return; }
                     ul.innerHTML = data.map((p) =>
-                        `<li><span style="color:${colorPorTipo(p.tipo)}">●</span> ${p.nombre} <span class="text-xs text-slate-400">(${p.tipo}, ${p.registrado_at ?? ''})</span></li>`
+                        `<li><span style="color:${colorPorTipo(p.tipo)}">●</span> ${p.nombre} <span class="text-xs text-slate-500">(${p.tipo}, ${p.registrado_at ?? ''})</span></li>`
                     ).join('');
                 }
 
                 // tiempo real via Reverb: canales privados segun el rol del usuario
-                // (admin: global; supervisor: sus tecnicos asignados + propio; tecnico: solo propio)
                 function suscribirMapa(canal) {
                     window.Echo.private(canal)
                         .listen('.posicion.nueva', (e) => {
                             ponerMarcador(e);
-                            // refresca lista simple
                             fetch('/gps/posiciones').then((r) => r.json()).then(actualizarLista).catch(() => {});
                         });
                 }

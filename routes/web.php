@@ -62,6 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/auditorias', [AuditoriaController::class, 'index'])->name('auditorias.index');
     Route::get('/notificaciones', [NotificacionesController::class, 'index'])->name('notificaciones.index');
     Route::post('/notificaciones/{id}/leer', [NotificacionesController::class, 'marcarLeida'])->name('notificaciones.leer');
+    Route::post('/notificaciones/leer-todas', [NotificacionesController::class, 'marcarTodasLeidas'])->name('notificaciones.leer-todas');
 
     // ====== Google Drive OAuth (admin/supervisor) ======
     Route::get('/google/auth', [GoogleOAuthController::class, 'redirect'])->name('google.auth');
