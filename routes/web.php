@@ -10,9 +10,12 @@ use App\Http\Controllers\FotoController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\GpsController;
 use App\Http\Controllers\GoogleOAuthController;
+use App\Http\Controllers\InvitacionController;
 use App\Http\Controllers\NotificacionesController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\RegistroInvitadoController;
+use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\SitiosController;
 use App\Http\Controllers\TicketCrearController;
 use App\Http\Controllers\UsuariosController;
@@ -105,5 +108,20 @@ Route::middleware('auth')->group(function () {
         Route::get('/alertas', [AlertasController::class, 'index'])->name('alertas.index');
         Route::post('/alertas/{alerta}/leer', [AlertasController::class, 'marcarLeida'])->name('alertas.leer');
         Route::post('/alertas/leer-todas', [AlertasController::class, 'marcarTodasLeidas'])->name('alertas.leer-todas');
+
+        // ====== invitaciones (solo admin) ======
+        Route::get('/invitaciones', [InvitacionController::class, 'index'])->name('invitaciones.index');
+        Route::post('/invitaciones/{invitacion}/reenviar', [InvitacionController::class, 'reenviar'])->name('invitaciones.reenviar');
+        Route::post('/invitaciones/{invitacion}/revocar', [InvitacionController::class, 'revocar'])->name('invitaciones.revocar');
     });
 });
+
+// ====== invitación pública (sin autenticación previa) ======
+Route::get('/invitacion/{token}', [RegistroInvitadoController::class, 'mostrar'])->name('invitacion.mostrar')->middleware('throttle:5,1');
+Route::post('/invitacion/{token}', [RegistroInvitadoController::class, 'canjar'])->name('invitacion.canjar')->middleware('throttle:5,1');
+
+// ====== recuperación de contraseña pública (sin autenticación previa) ======
+Route::get('/password/solicitar', [RecuperacionController::class, 'solicitarMostrar'])->name('password.solicitar.mostrar');
+Route::post('/password/solicitar', [RecuperacionController::class, 'solicitar'])->name('password.solicitar')->middleware('throttle:3,1');
+Route::get('/password/restablecer/{token}/{email}', [RecuperacionController::class, 'restablecerMostrar'])->name('password.restablecer.mostrar')->middleware('throttle:5,1');
+Route::post('/password/restablecer/{token}/{email}', [RecuperacionController::class, 'restablecer'])->name('password.restablecer')->middleware('throttle:5,1');

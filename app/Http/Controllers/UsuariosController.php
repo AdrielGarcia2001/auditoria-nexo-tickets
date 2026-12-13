@@ -6,17 +6,26 @@ use App\Models\SupervisorTecnico;
 use App\Models\SupervisorZona;
 use App\Models\User;
 use App\Models\Zona;
+use App\Services\InvitacionService;
+use App\Services\UsuarioEstadoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Panel del administrador: creación y gestión de cuentas de usuarios.
- * - El administrador crea cuentas con contraseña aleatoria.
- * - El usuario debe cambiar su contraseña al primer login.
+ * - El administrador crea cuentas con estado pendiente de invitación.
+ * - El usuario recibe un enlace para establecer su propia contraseña.
+ * - El administrador no conoce ni establece la contraseña definitiva.
  */
 class UsuariosController extends Controller
 {
+    public function __construct(
+        private InvitacionService $invitacionService,
+        private UsuarioEstadoService $usuarioEstadoService
+    ) {
+    }
     public function index()
     {
         Gate::authorize('viewAny', User::class);
@@ -45,7 +54,15 @@ class UsuariosController extends Controller
             'telefono' => ['nullable', 'string', 'max:40'],
         ]);
 
-        $passwordAleatorio = Str::random(12);
+        // Verificar que no exista ya una invitación vigente para este email
+        if ($this->invitacionService->existeVigentePorEmail($datos['email'])) {
+            throw ValidationException::withMessages([
+                'email' => 'Ya existe una invitación vigente para este correo.',
+            ]);
+        }
+
+        // Crear usuario con contraseña aleatoria (hash, nunca se muestra ni se envía)
+        $passwordAleatorio = Str::random(60);
 
         $usuario = User::create([
             'name' => $datos['name'],
@@ -54,11 +71,29 @@ class UsuariosController extends Controller
             'role' => $datos['role'],
             'area' => $datos['area'] ?? null,
             'telefono' => $datos['telefono'] ?? null,
-            'activo' => true,
+            'activo' => false,
+            'estado_cuenta' => User::ESTADO_PENDIENTE,
             'password_cambiado' => false,
         ]);
 
-        return back()->with('exito', "Cuenta de {$usuario->name} creada. Contraseña temporal: <strong>{$passwordAleatorio}</strong>. El usuario deberá cambiarla al primer ingreso.");
+        // Generar invitación
+        $resultado = $this->invitacionService->crear([
+            'usuario_id' => $usuario->id,
+            'email' => $datos['email'],
+            'generado_por' => auth()->id(),
+            'motivo' => 'Creación de cuenta con invitación',
+            'detalles' => [
+                'role' => $datos['role'],
+                'area' => $datos['area'] ?? null,
+            ],
+        ]);
+
+        // Enviar correo de invitación y marcar como enviada solo si el transporte lo acepta
+        $this->invitacionService->enviar($resultado['invitacion']->id, $resultado['token_plano']);
+
+        return redirect()
+            ->route('usuarios.index')
+            ->with('exito', "Cuenta de {$datos['name']} creada con estado pendiente. Se ha enviado la invitación a {$datos['email']}.");
     }
 
     public function alternarActivo(User $user)

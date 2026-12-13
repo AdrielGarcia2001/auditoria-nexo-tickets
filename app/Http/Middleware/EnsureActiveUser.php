@@ -36,6 +36,19 @@ class EnsureActiveUser
                 return redirect()->route('login')
                     ->withErrors(['email' => 'Tu sesión fue finalizada. Iniciá sesión de nuevo.']);
             }
+
+            // Regla de seguridad: una cuenta pendiente, desactivada temporalmente
+            // o dada de baja no puede acceder a rutas protegidas aunque tenga
+            // una sesión válida en memoria.
+            if ($usuarioActual->estaBloqueada()) {
+                Auth::logout();
+
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')
+                    ->withErrors(['email' => 'Tu cuenta no está activa. Contactá al administrador.']);
+            }
         }
 
         return $next($request);

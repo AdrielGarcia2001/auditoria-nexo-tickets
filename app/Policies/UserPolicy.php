@@ -26,6 +26,46 @@ class UserPolicy
         return $user->isAdmin();
     }
 
+    public function desactivar(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function activar(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function darBaja(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function reincorporar(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function invitar(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function reenviarInvitacion(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function revocarInvitacion(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function verEstadoInvitacion(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function zonas(User $user): bool
     {
         return $user->isAdmin();
