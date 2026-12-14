@@ -8,8 +8,8 @@ on:
       - database/esquemas-y-migraciones
       - backend/logica-principal
       - frontend/landing-e-interfaz
-      - 'feature/**'
-      - 'fix/**'
+      - "feature/**"
+      - "fix/**"
   pull_request:
     branches: [main, master]
 
@@ -32,17 +32,36 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
+
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
-          extensions: pdo_pgsql, pgsql
-      - name: Install dependencies
+          php-version: "8.4"
+          extensions: pdo_pgsql, pgsql, gd
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.8.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist
+
+      - name: Install & Build Frontend Assets
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+
       - name: Prepare environment
         run: |
           cp .env.example .env
           php artisan key:generate
+
       - name: Run migrations
         env:
           DB_CONNECTION: pgsql
@@ -52,6 +71,7 @@ jobs:
           DB_USERNAME: laravel
           DB_PASSWORD: laravel123
         run: php artisan migrate --force
+
       - name: Run tests
         env:
           DB_CONNECTION: pgsql
@@ -61,20 +81,3 @@ jobs:
           DB_USERNAME: laravel
           DB_PASSWORD: laravel123
         run: php vendor/bin/phpunit --configuration phpunit.pgsql.xml
-
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.8.0
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      - name: Build
-        run: pnpm run build
