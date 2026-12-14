@@ -13,6 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <title>Ingresar · Auditoría de Tickets Nexo</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="h-full bg-slate-100 font-sans text-slate-800 antialiased dark:bg-night-900 dark:text-slate-100">
@@ -98,10 +99,21 @@
                         @enderror
                     </div>
 
-                    <div>
+                    <div x-data="{ show: false }">
                         <label for="password" class="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">Contraseña</label>
-                        <input id="password" type="password" name="password" required autocomplete="current-password"
-                               class="input-field">
+                        <div class="relative">
+                            <input id="password" type="password" name="password" required autocomplete="current-password"
+                                   :type="show ? 'text' : 'password'"
+                                   class="input-field pr-12">
+                            <button type="button" @click="show = !show" class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center p-1.5 rounded-full bg-slate-100/60 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 focus:outline-none transition-colors" aria-label="Mostrar contraseña">
+                                <span x-show="!show" class="inline">
+                                    <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </span>
+                                <span x-show="show" class="inline">
+                                    <svg class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path><path d="M5 5l14 14" stroke-linecap="round"></path></svg>
+                                </span>
+                            </button>
+                        </div>
                         @error('password')
                             <p class="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{{ $message }}</p>
                         @enderror
@@ -112,7 +124,7 @@
                             <input type="checkbox" name="remember" class="h-4 w-4 rounded border-slate-300 bg-white text-cy-500 focus:ring-cy-500 dark:border-slate-600 dark:bg-slate-700">
                             Recordarme
                         </label>
-                        <a href="{{ route('password.solicitar.mostrar') }}" class="shrink-0 text-sm font-semibold text-cy-500 hover:underline dark:text-cy-400">¿Olvidaste tu contraseña?</a>
+                        <a href="{{ route('password.request') }}" class="shrink-0 text-sm font-semibold text-cy-500 hover:underline dark:text-cy-400">¿Olvidaste tu contraseña?</a>
                     </div>
 
                     <button type="submit" class="btn-primary w-full py-3 text-base">

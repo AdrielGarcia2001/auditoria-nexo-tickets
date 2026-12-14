@@ -66,27 +66,36 @@
                 <div class="pt-4 border-t border-slate-200 dark:border-white/10">
                     <p class="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Cambiar contraseña (opcional)</p>
                     <div class="space-y-3">
-                        <div>
+                        <div class="relative">
                             <label for="password_actual" class="mb-1.5 block text-xs font-medium text-slate-500 uppercase tracking-wider">Contraseña actual</label>
                             <input id="password_actual" type="password" name="password_actual"
-                                   class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                                   class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 pr-12 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                            <button type="button" onclick="togglePassword('password_actual')" class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-100/60 dark:bg-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-600 dark:hover:text-slate-300 transition-colors" aria-label="Mostrar contraseña">
+                                <svg id="eye-password_actual" class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
                             @error('password_actual')
                                 <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
                             @enderror
                         </div>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div>
+                            <div class="relative">
                                 <label for="password" class="mb-1.5 block text-xs font-medium text-slate-500 uppercase tracking-wider">Nueva contraseña</label>
                                 <input id="password" type="password" name="password"
-                                       class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                                       class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 pr-12 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                                <button type="button" onclick="togglePassword('password')" class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-100/60 dark:bg-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-600 dark:hover:text-slate-300 transition-colors" aria-label="Mostrar contraseña">
+                                    <svg id="eye-password" class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </button>
                                 @error('password')
                                     <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
                                 @enderror
                             </div>
-                            <div>
+                            <div class="relative">
                                 <label for="password_confirmation" class="mb-1.5 block text-xs font-medium text-slate-500 uppercase tracking-wider">Repetir nueva</label>
                                 <input id="password_confirmation" type="password" name="password_confirmation"
-                                       class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                                       class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 pr-12 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                                <button type="button" onclick="togglePassword('password_confirmation')" class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-slate-100/60 dark:bg-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-600 dark:hover:text-slate-300 transition-colors" aria-label="Mostrar contraseña">
+                                    <svg id="eye-password_confirmation" class="h-4.5 w-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -171,4 +180,19 @@
             </div>
         @endif
     </div>
+
+    <script>
+        window.togglePassword = function (id) {
+            var input = document.getElementById(id);
+            var eye = document.getElementById('eye-' + id);
+            if (!input || !eye) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                eye.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.06M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 11a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/>';
+            } else {
+                input.type = 'password';
+                eye.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
+            }
+        };
+    </script>
 @endsection

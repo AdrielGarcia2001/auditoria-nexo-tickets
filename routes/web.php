@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\AlertasController;
 use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CalendarioController;
 use App\Http\Controllers\ControlController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExportarTicketsController;
@@ -32,6 +34,9 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middl
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/calendario', [CalendarioController::class, 'index'])
+        ->middleware('role:admin,supervisor,tecnico,auditor')
+        ->name('calendario.index');
 
     // ====== tickets: todos los roles ======
     Route::get('/tickets-exportar', ExportarTicketsController::class)->name('tickets.exportar');
@@ -74,6 +79,7 @@ Route::middleware('auth')->group(function () {
 
     // ====== mapa en vivo ======
     Route::view('/mapa', 'mapa.index')->name('mapa.index');
+    Route::get('/mapa/datos', [\App\Http\Controllers\MapaController::class, 'datos'])->name('mapa.datos');
 
     // ====== GPS de la cuadrilla ======
     Route::post('/gps/check-in', [GpsController::class, 'checkIn'])->name('gps.checkin')->middleware('throttle:30,1');
@@ -116,6 +122,15 @@ Route::middleware('auth')->group(function () {
         Route::get('/invitaciones', [InvitacionController::class, 'index'])->name('invitaciones.index');
         Route::post('/invitaciones/{invitacion}/reenviar', [InvitacionController::class, 'reenviar'])->name('invitaciones.reenviar');
         Route::post('/invitaciones/{invitacion}/revocar', [InvitacionController::class, 'revocar'])->name('invitaciones.revocar');
+
+        // ====== respaldo, restauración y reinicio (solo admin) ======
+        Route::get('/admin/backups', [BackupController::class, 'index'])->name('admin.backups.index');
+        Route::post('/admin/backups/crear', [BackupController::class, 'crear'])->name('admin.backups.crear');
+        Route::post('/admin/backups/configurar-automatico', [BackupController::class, 'configurarAutomatico'])->name('admin.backups.configurar');
+        Route::post('/admin/backups/restaurar-servidor/{nombreArchivo}', [BackupController::class, 'restaurarServidor'])->name('admin.backups.restaurar.servidor');
+        Route::post('/admin/backups/restaurar-subida', [BackupController::class, 'restaurarSubida'])->name('admin.backups.restaurar.subida');
+        Route::post('/admin/backups/eliminar/{nombreArchivo}', [BackupController::class, 'eliminar'])->name('admin.backups.eliminar');
+        Route::post('/admin/backups/reiniciar', [BackupController::class, 'reiniciar'])->name('admin.backups.reiniciar');
     });
 });
 
@@ -128,3 +143,9 @@ Route::get('/password/solicitar', [RecuperacionController::class, 'solicitarMost
 Route::post('/password/solicitar', [RecuperacionController::class, 'solicitar'])->name('password.solicitar')->middleware('throttle:3,1');
 Route::get('/password/restablecer/{token}/{email}', [RecuperacionController::class, 'restablecerMostrar'])->name('password.restablecer.mostrar')->middleware('throttle:5,1');
 Route::post('/password/restablecer/{token}/{email}', [RecuperacionController::class, 'restablecer'])->name('password.restablecer')->middleware('throttle:5,1');
+
+// ====== recuperación de contraseña (nombres estándar, pública) ======
+Route::get('/forgot-password', [RecuperacionController::class, 'pedirMostrar'])->name('password.request')->middleware('guest');
+Route::post('/forgot-password', [RecuperacionController::class, 'pedir'])->name('password.request.post')->middleware(['guest', 'throttle:5,1']);
+Route::get('/reset-password/{token}', [RecuperacionController::class, 'reestablecerMostrar'])->name('password.reset')->middleware(['guest', 'throttle:5,1']);
+Route::post('/reset-password', [RecuperacionController::class, 'reestablecer'])->name('password.reset.store')->middleware(['guest', 'throttle:5,1']);

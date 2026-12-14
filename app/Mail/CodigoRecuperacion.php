@@ -32,7 +32,7 @@ class CodigoRecuperacion extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'SIGO-NEXO - Recuperación de contraseña',
+            subject: 'Restablecer contraseña - SIGO-NEXO',
         );
     }
 

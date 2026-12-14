@@ -9,6 +9,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string|null $mda
+ * @property string $numero_orden
+ * @property \Illuminate\Support\Carbon|null $inicio_extrema
+ * @property \Illuminate\Support\Carbon|null $fecha_entrada
+ * @property \Illuminate\Support\Carbon|null $sla_vencimiento
+ * @property \Illuminate\Support\Carbon|null $fin_extrema
+ * @property string|null $estado_workflow
+ * @property string|null $estado
+ * @property string|null $texto_breve
+ * @property string|null $prioridad
+ * @property \Illuminate\Support\Carbon|null $created_at
+ */
 #[Fillable([
     // campos del Excel
     'mda', 'numero_orden', 'clase_orden', 'fecha_entrada', 'fecha_modificacion_maestro',

@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['email', 'token'])]
+#[Fillable(['email', 'token', 'created_at'])]
 class PasswordResetToken extends Model
 {
     public $timestamps = false;

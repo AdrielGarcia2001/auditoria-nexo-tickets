@@ -13,6 +13,10 @@ use LogicException;
  * Registro INMUTABLE: una auditoria registrada no se edita ni se elimina;
  * para corregir o volver a revisar se crea un registro nuevo. Tampoco
  * altera el ticket (su estado y datos operativos quedan intactos).
+ *
+ * @property int $id
+ * @property string $resultado
+ * @property \Illuminate\Support\Carbon|null $created_at
  */
 #[Fillable(['ticket_id', 'auditor_id', 'resultado', 'observaciones'])]
 class AuditoriaTrabajo extends Model

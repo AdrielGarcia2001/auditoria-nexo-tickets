@@ -47,5 +47,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(ArticuloInventario::class, ArticuloInventarioPolicy::class);
         Gate::policy(ImportacionExcel::class, ImportacionPolicy::class);
+
+        Gate::define('backup', function (User $user) {
+            return $user->isAdmin();
+        });
     }
 }

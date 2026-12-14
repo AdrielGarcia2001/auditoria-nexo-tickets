@@ -40,12 +40,34 @@ class GpsController extends Controller
             'precision_m' => ['nullable', 'numeric', 'min:0'],
             'velocidad_kmh' => ['nullable', 'numeric', 'min:0'],
             'ticket_id' => ['nullable', 'integer', 'exists:tickets,id'],
+            'capturado_at' => ['nullable', 'date'],
         ]);
 
         $usuario = Auth::user();
         Gate::authorize('create', RegistroGps::class);
         if (! empty($datos['ticket_id'])) {
             Gate::authorize('view', Ticket::findOrFail($datos['ticket_id']));
+        }
+
+        // Timestamp del dispositivo: se conserva el momento real de captura
+        // (util al sincronizar posiciones encoladas offline). Se acota a una
+        // ventana razonable para no aceptar fechas absurdas del cliente.
+        $registradoAt = now();
+        if (! empty($datos['capturado_at'])) {
+            $capturado = \Illuminate\Support\Carbon::parse($datos['capturado_at']);
+            if ($capturado->lessThanOrEqualTo(now()->addMinutes(5))
+                && $capturado->greaterThanOrEqualTo(now()->subDay())) {
+                $registradoAt = $capturado;
+
+                // Deduplicacion de re-sincronizaciones offline del mismo punto.
+                $duplicado = RegistroGps::where('user_id', $usuario->id)
+                    ->where('tipo', $tipo)
+                    ->where('registrado_at', $registradoAt)
+                    ->exists();
+                if ($duplicado) {
+                    return response()->json(['ok' => true, 'duplicado' => true]);
+                }
+            }
         }
 
         $registro = RegistroGps::create([
@@ -56,7 +78,7 @@ class GpsController extends Controller
             'lng' => $datos['lng'],
             'precision_m' => $datos['precision_m'] ?? null,
             'velocidad_kmh' => $datos['velocidad_kmh'] ?? null,
-            'registrado_at' => now(),
+            'registrado_at' => $registradoAt,
         ]);
 
         // actualiza ultima posicion conocida del usuario (para el mapa sin consultar GPS)
@@ -91,13 +113,15 @@ class GpsController extends Controller
         $usuario = Auth::user();
         Gate::authorize('viewAny', RegistroGps::class);
 
-        $ultimas = RegistroGps::ultimasPosiciones();
+        $query = RegistroGps::ultimasPosicionesQuery();
+
         if ($usuario->isTecnico()) {
-            $ultimas = array_values(array_filter($ultimas, fn ($p) => (int) $p->user_id === $usuario->id));
+            $query->where('user_id', $usuario->id);
         } elseif ($usuario->isSupervisor()) {
-            $permitidos = $usuario->tecnicoIds();
-            $ultimas = array_values(array_filter($ultimas, fn ($p) => in_array((int) $p->user_id, $permitidos, true)));
+            $query->whereIn('user_id', $usuario->tecnicoIds());
         }
+
+        $ultimas = $query->get();
 
         $usuarios = User::whereIn('id', collect($ultimas)->pluck('user_id'))
             ->get(['id', 'name', 'area', 'role'])
@@ -150,7 +174,7 @@ class GpsController extends Controller
         $desde = $datos['desde'] ?? now()->startOfDay();
         $hasta = $datos['hasta'] ?? now()->endOfDay();
 
-        $km = RegistroGps::kmRecorridos($user->id, $desde, $hasta);
+        $km = RegistroGps::kmRecorridosPhp($user->id, $desde, $hasta);
 
         return response()->json([
             'user_id' => $user->id,

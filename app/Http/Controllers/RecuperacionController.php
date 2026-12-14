@@ -129,4 +129,114 @@ class RecuperacionController extends Controller
                 ->withErrors($e->errors());
         }
     }
+
+    /**
+     * Mostrar el formulario para solicitar el enlace de recuperación (estándar).
+     */
+    public function pedirMostrar()
+    {
+        return view('auth.forgot-password');
+    }
+
+    /**
+     * Solicitar el enlace de recuperación de contraseña.
+     *
+     * Responde siempre con un mensaje neutro para no revelar si el correo
+     * existe o si la cuenta está activa. Solo se envía el correo cuando el
+     * usuario existe y puede entrar.
+     */
+    public function pedir(Request $request)
+    {
+        $datos = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $usuario = User::where('email', $datos['email'])->first();
+
+        if ($usuario && $usuario->puedeEntrar()) {
+            try {
+                $resultado = $this->recuperacionService->solicitar([
+                    'email' => $datos['email'],
+                    'motivo' => 'Solicitud de recuperación de contraseña',
+                ]);
+
+                $urlRecuperacion = URL::temporarySignedRoute(
+                    'password.reset',
+                    now()->addMinutes(60),
+                    ['token' => $resultado['token_plano']]
+                );
+
+                Mail::to($datos['email'])->send(new \App\Mail\CodigoRecuperacion(
+                    $resultado['usuario']->name,
+                    $datos['email'],
+                    $urlRecuperacion,
+                    now()->addMinutes(60)
+                ));
+            } catch (\Throwable $e) {
+                // Fallo del transporte de correo: no revelamos detalles al usuario.
+            }
+        }
+
+        return redirect()->route('password.request')
+            ->with('exito', 'Si el correo está registrado en el sistema y la cuenta está activa, vas a recibir un enlace para restablecer tu contraseña.');
+    }
+
+    /**
+     * Mostrar el formulario para establecer una nueva contraseña (estándar).
+     *
+     * El correo se resuelve a partir del token (el enlace solo trae el token).
+     */
+    public function reestablecerMostrar(Request $request, string $token)
+    {
+        $resetToken = \App\Models\PasswordResetToken::where('token', hash('sha256', $token))->first();
+
+        if (! $resetToken || ! $this->recuperacionService->tokenValido($resetToken->email, $token)) {
+            return view('auth.recuperacion_invalida', [
+                'motivo' => 'El enlace de recuperación es inválido, ha vencido o ya fue usado.',
+            ]);
+        }
+
+        $usuario = User::where('email', $resetToken->email)->first();
+
+        if (! $usuario || ! $usuario->puedeEntrar()) {
+            return view('auth.recuperacion_invalida', [
+                'motivo' => 'La cuenta no está habilitada para recuperación de contraseña.',
+            ]);
+        }
+
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => $resetToken->email,
+            'nombre' => $usuario->name,
+        ]);
+    }
+
+    /**
+     * Completar el restablecimiento de contraseña (estándar).
+     */
+    public function reestablecer(Request $request)
+    {
+        $datos = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password_confirmation' => ['required', 'string'],
+        ]);
+
+        try {
+            $this->recuperacionService->completar([
+                'token' => $datos['token'],
+                'email' => $datos['email'],
+                'password' => $datos['password'],
+                'password_confirmation' => $datos['password_confirmation'],
+            ]);
+
+            return redirect()->route('login')
+                ->with('exito', 'Tu contraseña se actualizó correctamente. Ya podés iniciar sesión.');
+        } catch (ValidationException $e) {
+            return redirect()->route('password.reset', ['token' => $datos['token']])
+                ->withInput($request->only('email'))
+                ->withErrors($e->errors());
+        }
+    }
 }

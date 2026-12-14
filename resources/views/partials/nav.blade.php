@@ -24,6 +24,16 @@
         <span class="nav-label">Tickets</span>
     </a>
 
+    @if ($u && in_array($u->role, ['admin', 'supervisor', 'tecnico', 'auditor'], true))
+        <a href="{{ route('calendario.index') }}" aria-current="{{ request()->routeIs('calendario.*') ? 'page' : 'false' }}"
+           class="{{ $linkBase }} {{ request()->routeIs('calendario.*') ? $activo : $inactivo }}">
+            <span class="shrink-0" aria-hidden="true">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path stroke-linecap="round" d="M7.5 3v4M16.5 3v4M3.5 10h17"/></svg>
+            </span>
+            <span class="nav-label">Calendario</span>
+        </a>
+    @endif
+
     <a href="{{ route('mapa.index') }}" aria-current="{{ request()->routeIs('mapa.*') ? 'page' : 'false' }}"
        class="{{ $linkBase }} {{ request()->routeIs('mapa.*') ? $activo : $inactivo }}">
         <span class="shrink-0" aria-hidden="true">
@@ -121,6 +131,14 @@
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5V12l3 2"/></svg>
             </span>
             <span class="nav-label">Alertas SLA</span>
+        </a>
+
+        <a href="{{ route('admin.backups.index') }}" aria-current="{{ request()->routeIs('admin.backups.*') ? 'page' : 'false' }}"
+           class="{{ $linkBase }} {{ request()->routeIs('admin.backups.*') ? $activo : $inactivo }}">
+            <span class="shrink-0" aria-hidden="true">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.047A12.002 12.002 0 003 12c0 1.358.262 2.652.732 3.885L3 18h10l1-2m0 0 1-2 1-2M3 18h10"/></svg>
+            </span>
+            <span class="nav-label">Respaldo y sistema</span>
         </a>
     @endif
 </nav>

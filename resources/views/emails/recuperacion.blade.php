@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SIGO-NEXO - Recuperación de contraseña</title>
+    <title>Restablecer contraseña - SIGO-NEXO</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -93,7 +93,7 @@
             <a href="{{ config('app.url', '#') }}" class="logo">SIGO-<span style="color:#3b82f6;">NEXO</span></a>
         </div>
 
-        <h1>Recuperación de contraseña</h1>
+        <h1>Restablecer contraseña - SIGO-NEXO</h1>
 
         <p>Hola <strong>{{ $nombreDestinatario }}</strong>,</p>
 

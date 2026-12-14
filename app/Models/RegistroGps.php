@@ -35,15 +35,54 @@ class RegistroGps extends Model
 
     // ====== consultas PostGIS ======
 
+    /** Query base de ultimas posiciones (sin ejecutar), para filtros adicionales en SQL. */
+    public static function ultimasPosicionesQuery(): Builder
+    {
+        return static::query()
+            ->whereNotNull('lat')
+            ->whereNotNull('lng')
+            ->orderByDesc('registrado_at');
+    }
+
     /** Ultimos puntos de todos los tecnicos (para el mapa en vivo). */
     public static function ultimasPosiciones(): array
     {
-        return static::query()
-            ->orderByDesc('registrado_at')
+        return static::ultimasPosicionesQuery()
             ->get()
             ->unique('user_id')
             ->values()
             ->all();
+    }
+
+    /**
+     * Km recorridos por un usuario entre dos fechas.
+     * Calculado en PHP (haversine) sobre los registros ya cargados para no
+     * depender de PostGIS (la columna `punto` solo existe en PostgreSQL y se
+     * popula mediante trigger). Equivalente a kmRecorridos() pero portable.
+     */
+    public static function kmRecorridosPhp(int $userId, $desde, $hasta): float
+    {
+        $puntos = static::query()
+            ->where('user_id', $userId)
+            ->whereNotNull('lat')
+            ->whereNotNull('lng')
+            ->whereBetween('registrado_at', [$desde, $hasta])
+            ->whereIn('tipo', ['check_in', 'check_out', 'tracking'])
+            ->orderBy('registrado_at')
+            ->get();
+
+        $metros = 0.0;
+        for ($i = 1; $i < $puntos->count(); $i++) {
+            $a = $puntos[$i - 1];
+            $b = $puntos[$i];
+            $dLat = deg2rad((float) $b->lat - (float) $a->lat);
+            $dLng = deg2rad((float) $b->lng - (float) $a->lng);
+            $h = sin($dLat / 2) ** 2
+                + cos(deg2rad((float) $a->lat)) * cos(deg2rad((float) $b->lat)) * sin($dLng / 2) ** 2;
+            $metros += 2 * 6371000 * asin(min(1.0, sqrt($h)));
+        }
+
+        return round($metros / 1000, 2);
     }
 
     /**

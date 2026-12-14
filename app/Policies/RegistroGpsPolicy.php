@@ -9,7 +9,8 @@ class RegistroGpsPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->isAdmin() || $user->isSupervisor() || $user->isTecnico();
+        // El auditor consulta en solo lectura (tablero historico); create sigue denegado para el.
+        return $user->isAdmin() || $user->isSupervisor() || $user->isTecnico() || $user->isAuditor();
     }
 
     public function create(User $user): bool

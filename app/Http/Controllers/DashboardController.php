@@ -5,13 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\AlertaSla;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\BackupService;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
-    public function __invoke()
+    public function __invoke(BackupService $backupService)
     {
         $usuario = Auth::user();
+
+        // Chequeo de respaldo automático solo para admin (ligero, no bloqueante)
+        $backupAutoResultado = null;
+        if ($usuario->isAdmin()) {
+            $backupAutoResultado = $backupService->chequearAutomatico();
+        }
 
         $nuevos = Ticket::porRol($usuario)->where('estado_workflow', Ticket::NUEVO)->count();
         $resueltos = Ticket::porRol($usuario)->where('estado_workflow', Ticket::RESUELTO)->count();
@@ -57,6 +64,6 @@ class DashboardController extends Controller
             ];
         }
 
-        return view('dashboard', compact('stats', 'infoAdmin', 'usuario'));
+        return view('dashboard', compact('stats', 'infoAdmin', 'usuario', 'backupAutoResultado'));
     }
 }
