@@ -34,7 +34,7 @@
         </div>
     </div>
 
-    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div class="mt-5">
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
             <h2 class="font-display font-semibold text-slate-900 dark:text-white">Por tipo de orden</h2>
             <div class="mt-4 space-y-3">
@@ -52,29 +52,6 @@
             </div>
         </div>
 
-        <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Progreso por zona</h2>
-            <div class="mt-3 overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">
-                        <tr><th class="py-2 text-left">Zona</th><th class="py-2 text-right">Tickets</th><th class="py-2 text-right">Cerrados</th><th class="py-2 text-right">Progreso</th></tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200 dark:divide-white/5">
-                        @forelse ($porZona as $zona)
-                            @php($pct = $zona['cantidad'] > 0 ? round($zona['cerrados'] / $zona['cantidad'] * 100) : 0)
-                            <tr>
-                                <td class="py-2 font-medium text-slate-600 dark:text-slate-300">{{ $zona['nombre'] }}</td>
-                                <td class="py-2 text-right text-slate-500 dark:text-slate-400">{{ $zona['cantidad'] }}</td>
-                                <td class="py-2 text-right text-emerald-600 dark:text-emerald-400">{{ $zona['cerrados'] }}</td>
-                                <td class="py-2 text-right text-slate-500">{{ $pct }}%</td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="4" class="py-3 text-slate-500">No hay zonas.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
     </div>
 
     <div class="mt-5 rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
@@ -82,18 +59,17 @@
         <div class="mt-3 overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">
-                    <tr><th class="py-2 text-left">Supervisor</th><th class="py-2 text-right">Técnicos</th><th class="py-2 text-right">Zonas</th><th class="py-2 text-right">Tickets</th></tr>
+                    <tr><th class="py-2 text-left">Supervisor</th><th class="py-2 text-right">Técnicos</th><th class="py-2 text-right">Tickets</th></tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-white/5">
                     @forelse ($porSupervisor as $sup)
                         <tr>
                             <td class="py-2 font-medium text-slate-600 dark:text-slate-300">{{ $sup['nombre'] }}</td>
                             <td class="py-2 text-right text-slate-500 dark:text-slate-400">{{ $sup['tecnicos'] }}</td>
-                            <td class="py-2 text-right text-slate-500 dark:text-slate-400">{{ $sup['zonas'] }}</td>
                             <td class="py-2 text-right text-slate-500 dark:text-slate-400">{{ $sup['tickets'] }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="py-3 text-slate-500">No hay supervisores.</td></tr>
+                        <tr><td colspan="3" class="py-3 text-slate-500">No hay supervisores.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -105,7 +105,15 @@ Route::middleware('auth')->group(function () {
         Route::get('/usuarios', [UsuariosController::class, 'index'])->name('usuarios.index');
         Route::get('/usuarios/crear', [UsuariosController::class, 'crear'])->name('usuarios.crear');
         Route::post('/usuarios', [UsuariosController::class, 'store'])->name('usuarios.store');
-        Route::post('/usuarios/{user}/alternar-activo', [UsuariosController::class, 'alternarActivo'])->name('usuarios.alternar');
+        Route::get('/usuarios/{user}/editar', [UsuariosController::class, 'editar'])->name('usuarios.editar');
+        Route::put('/usuarios/{user}', [UsuariosController::class, 'actualizar'])->name('usuarios.actualizar');
+        Route::post('/usuarios/{user}/desactivar', [UsuariosController::class, 'desactivar'])->name('usuarios.desactivar');
+        Route::post('/usuarios/{user}/reactivar', [UsuariosController::class, 'reactivar'])->name('usuarios.reactivar');
+        Route::post('/usuarios/{user}/baja', [UsuariosController::class, 'baja'])->name('usuarios.baja');
+        Route::post('/usuarios/{user}/reincorporar', [UsuariosController::class, 'reincorporar'])->name('usuarios.reincorporar');
+        Route::delete('/usuarios/{user}', [UsuariosController::class, 'eliminar'])->name('usuarios.eliminar');
+        Route::post('/usuarios/{user}/invitacion/reenviar', [UsuariosController::class, 'reenviarInvitacion'])->name('usuarios.invitacion.reenviar');
+        Route::post('/usuarios/{user}/invitacion/revocar', [UsuariosController::class, 'revocarInvitacion'])->name('usuarios.invitacion.revocar');
 
         // ====== asignar zonas a supervisores ======
         Route::get('/usuarios/{user}/zonas', [UsuariosController::class, 'zonas'])->name('usuarios.zonas');

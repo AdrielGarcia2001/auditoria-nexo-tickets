@@ -701,4 +701,51 @@ class InvitacionesTest extends TestCase
             'generado_por' => $admin->id,
         ]);
     }
+
+    // ==================== U3: LISTADO /invitaciones ====================
+
+    public function test_listado_muestra_reenviar_habilitado_para_pendiente_y_texto_claro(): void
+    {
+        Mail::fake();
+        $admin = $this->admin();
+        $pendiente = $this->tecnico(['email' => 'pendiente.inv@nexo.com']);
+        $res = $this->servicioInvitacion()->crear([
+            'usuario_id' => $pendiente->id, 'email' => $pendiente->email, 'generado_por' => $admin->id,
+        ]);
+
+        $respuesta = $this->actingAs($admin)->get(route('invitaciones.index'))->assertOk();
+
+        $respuesta->assertSee('Pendiente de envío');
+        $respuesta->assertSee('Reenviar');
+        $respuesta->assertDontSee('Reenviado');
+
+        // Conductual: el reenvio de una pendiente funciona (boton habilitado = accion disponible).
+        $this->actingAs($admin)
+            ->post(route('invitaciones.reenviar', $res['invitacion']))
+            ->assertRedirect();
+        $this->assertSame(Invitacion::ESTADO_REVOCADA, $res['invitacion']->fresh()->estado);
+    }
+
+    public function test_se_puede_reenviar_una_invitacion_vencida(): void
+    {
+        Mail::fake();
+        $admin = $this->admin();
+        $usuario = $this->tecnico(['email' => 'vencida@nexo.com']);
+        $res = $this->servicioInvitacion()->crear([
+            'usuario_id' => $usuario->id, 'email' => $usuario->email, 'generado_por' => $admin->id,
+        ]);
+        $res['invitacion']->update([
+            'estado' => Invitacion::ESTADO_VENCIDA,
+            'expira_en' => now()->subDay(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('invitaciones.reenviar', $res['invitacion']))
+            ->assertRedirect();
+
+        $nueva = Invitacion::where('usuario_id', $usuario->id)->where('id', '!=', $res['invitacion']->id)->latest('id')->first();
+        $this->assertNotNull($nueva);
+        $this->assertSame(Invitacion::ESTADO_ENVIADA, $nueva->estado);
+        $this->assertSame(Invitacion::ESTADO_VENCIDA, $res['invitacion']->fresh()->estado);
+    }
 }

@@ -248,11 +248,11 @@ class FlujoTicketService
 
         $tecnicos = User::whereIn('id', $tecnicoIds)
             ->where('role', User::ROLE_TECNICO)
-            ->where('activo', true)
+            ->activas()
             ->get();
 
         if ($tecnicos->count() !== count($tecnicoIds)) {
-            throw new \LogicException('Alguno de los técnicos seleccionados no existe o no está activo.');
+            throw new \LogicException('Alguno de los técnicos seleccionados no existe o no está habilitado para trabajar.');
         }
 
         $antes = $ticket->tecnicos()->pluck('users.id')->all();

@@ -195,12 +195,18 @@ class User extends Authenticatable
             ->all();
     }
 
-    /** Técnicos activos bajo este supervisor (relación muchos a muchos). */
+    /**
+     * Técnicos activos bajo este supervisor (relación muchos a muchos).
+     * Solo para seleccionarlos en asignaciones nuevas: las bajas (y cualquier
+     * cuenta no activa) quedan fuera. El historial en tickets usa la relacion
+     * inversa Ticket::tecnicos(), que no filtra por estado.
+     */
     public function tecnicos(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'supervisor_tecnicos', 'supervisor_id', 'tecnico_id')
             ->where('role', self::ROLE_TECNICO)
             ->where('activo', true)
+            ->where('users.estado_cuenta', self::ESTADO_ACTIVA)
             ->orderBy('name');
     }
 
