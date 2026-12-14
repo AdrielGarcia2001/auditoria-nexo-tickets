@@ -7,7 +7,7 @@
         <div>
             <a href="{{ route('usuarios.index') }}" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">← Volver a usuarios</a>
             <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white mt-1">Crear usuario</h1>
-            <p class="text-sm text-slate-500 dark:text-slate-400">El administrador crea la cuenta con una contraseña aleatoria. El usuario la cambia al primer ingreso.</p>
+            <p class="text-sm text-slate-500 dark:text-slate-400">La cuenta nace pendiente: el usuario recibe una invitación por correo, define su contraseña y recién ahí queda activa. Vos nunca ves su contraseña.</p>
         </div>
     </div>
 

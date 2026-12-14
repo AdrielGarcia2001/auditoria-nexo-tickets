@@ -281,6 +281,14 @@
                         </button>
                     </div>
                 @endif
+                @if (session('advertencia'))
+                    <div x-data="{ aviso: true }" x-show="aviso" role="alert" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-500/20 dark:border-amber-500/30 dark:bg-amber-900/20 dark:text-amber-300">
+                        <span>{{ session('advertencia') }}</span>
+                        <button type="button" @click="aviso = false" aria-label="Descartar aviso" class="shrink-0 rounded p-0.5 hover:bg-amber-200/70 dark:hover:bg-amber-500/20">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                @endif
                 @if (session('error'))
                     <div x-data="{ aviso: true }" x-show="aviso" role="alert" class="mb-4 flex items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-red-500/20 dark:border-red-500/30 dark:bg-red-900/20 dark:text-red-300">
                         <span>{{ session('error') }}</span>

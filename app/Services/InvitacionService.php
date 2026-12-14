@@ -213,15 +213,19 @@ class InvitacionService
     {
         return DB::transaction(function () use ($invitacionId, $administradorId) {
             $invitacion = Invitacion::where('id', $invitacionId)
-                ->whereIn('estado', Invitacion::ESTADOS_VIGENTES)
+                ->whereIn('estado', [Invitacion::ESTADO_PENDIENTE, Invitacion::ESTADO_ENVIADA, Invitacion::ESTADO_VENCIDA])
                 ->lockForUpdate()
                 ->firstOrFail();
 
             $usuario = User::where('id', $invitacion->usuario_id)->firstOrFail();
+            $estadoAnterior = $invitacion->estado;
 
-            // Revocar la invitación anterior
-            $invitacion->estado = Invitacion::ESTADO_REVOCADA;
-            $invitacion->save();
+            // La anterior vigente se revoca; una vencida conserva su estado
+            // (ya no es canjeable y su historia no debe reescribirse).
+            if ($estadoAnterior !== Invitacion::ESTADO_VENCIDA) {
+                $invitacion->estado = Invitacion::ESTADO_REVOCADA;
+                $invitacion->save();
+            }
 
             // Generar nuevo token
             $tokenPlano = Str::random(self::TOKEN_LENGTH);
@@ -246,6 +250,7 @@ class InvitacionService
                 'motivo' => 'Reenvío de invitación',
                 'detalles' => [
                     'email' => $invitacion->email,
+                    'estado_anterior' => $estadoAnterior,
                     'invitacion_anterior_id' => $invitacion->id,
                     'nueva_invitacion_id' => $nuevaInvitacion->id,
                     'expira_en' => $expiraEn->toIso8601String(),
@@ -415,6 +420,18 @@ class InvitacionService
     public function encontrar(int $id): ?Invitacion
     {
         return Invitacion::find($id);
+    }
+
+    /**
+     * Última invitación reenviable del usuario (pendiente, enviada o vencida):
+     * la que usarían las acciones rápidas de /usuarios.
+     */
+    public function ultimaReenviableDeUsuario(int $usuarioId): ?Invitacion
+    {
+        return Invitacion::where('usuario_id', $usuarioId)
+            ->whereIn('estado', [Invitacion::ESTADO_PENDIENTE, Invitacion::ESTADO_ENVIADA, Invitacion::ESTADO_VENCIDA])
+            ->orderByDesc('id')
+            ->first();
     }
 
     /**

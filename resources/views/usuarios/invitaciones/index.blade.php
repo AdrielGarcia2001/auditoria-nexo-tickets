@@ -6,7 +6,7 @@
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">📨 Invitaciones</h1>
-            <p class="text-sm text-slate-500 dark:text-slate-400">Gestione las invitaciones de usuario pendientes, enviadas, usadas, vencidas y revocadas.</p>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Cada invitación permite que la persona defina su contraseña y active su cuenta. Reenviar genera un enlace nuevo e invalida el anterior.</p>
         </div>
     </div>
 
@@ -34,20 +34,20 @@
                             <td class="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-slate-300">{{ $invitacion->email }}</td>
                             <td class="whitespace-nowrap px-4 py-3">
                                 @php
-                                    $estadoLabel = match ($invitacion->estado) {
+                                    $esExpirada = in_array($invitacion->estado, ['pendiente', 'enviada', 'vencida'], true) && $invitacion->expira_en->isPast();
+                                    $estadoLabel = $esExpirada ? 'Expirada' : match ($invitacion->estado) {
                                         'pendiente' => 'Pendiente de envío',
                                         'enviada' => 'Enviada',
                                         'usada' => 'Usada',
-                                        'vencida' => 'Vencida',
+                                        'vencida' => 'Expirada',
                                         'revocada' => 'Revocada',
                                         default => $invitacion->estado,
                                     };
-                                    $estadoClass = match ($invitacion->estado) {
-                                        'pendiente' => 'bg-amber-500/10 text-amber-400 ring-amber-500/20',
-                                        'enviada' => 'bg-blue-500/10 text-blue-400 ring-blue-500/20',
-                                        'usada' => 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/20',
-                                        'vencida' => 'bg-red-500/10 text-red-400 ring-red-500/20',
-                                        'revocada' => 'bg-slate-500/10 text-slate-400 ring-slate-500/20',
+                                    $estadoClass = match ($estadoLabel) {
+                                        'Pendiente de envío' => 'bg-amber-500/10 text-amber-400 ring-amber-500/20',
+                                        'Enviada' => 'bg-blue-500/10 text-blue-400 ring-blue-500/20',
+                                        'Usada' => 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/20',
+                                        'Expirada' => 'bg-red-500/10 text-red-400 ring-red-500/20',
                                         default => 'bg-slate-500/10 text-slate-400 ring-slate-500/20',
                                     };
                                 @endphp
@@ -64,13 +64,12 @@
                             </td>
                             <td class="whitespace-nowrap px-4 py-3 text-right">
                                 <div class="flex items-center justify-end gap-2">
-                                    @if ($invitacion->estado === 'pendiente' || $invitacion->estado === 'enviada')
+                                    @if (in_array($invitacion->estado, ['pendiente', 'enviada', 'vencida'], true))
                                         <form method="POST" action="{{ route('invitaciones.reenviar', $invitacion) }}" class="inline">
                                             @csrf
                                             <button type="submit"
-                                                    class="rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-1.5 text-xs font-semibold text-cyan-600 dark:text-cy-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                                    {{ $invitacion->estado === 'enviada' ? '' : 'disabled' }}>
-                                                {{ $invitacion->estado === 'enviada' ? 'Reenviado' : 'Reenviar' }}
+                                                    class="rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-1.5 text-xs font-semibold text-cyan-600 dark:text-cy-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors">
+                                                Reenviar
                                             </button>
                                         </form>
                                     @endif

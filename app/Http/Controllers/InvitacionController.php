@@ -46,8 +46,16 @@ class InvitacionController extends Controller
 
         $resultado = $this->invitacionService->reenviar($invitacion->id, auth()->id());
 
-        // Enviar correo de invitación y marcar como enviada solo si el transporte lo acepta
-        $this->invitacionService->enviar($resultado['invitacion']->id, $resultado['token_plano']);
+        // Enviar correo de invitación y marcar como enviada solo si el transporte lo acepta.
+        // Si SMTP/Brevo falla, la nueva invitacion queda en pendiente (nunca se marca
+        // enviada) y se avisa con flash ambar en lugar de tirar un 500.
+        try {
+            $this->invitacionService->enviar($resultado['invitacion']->id, $resultado['token_plano']);
+        } catch (\Throwable) {
+            return back()
+                ->with('exito', 'Se generó una nueva invitación.')
+                ->with('advertencia', 'El correo no pudo enviarse; la invitación quedó pendiente. Podés reintentarlo desde acá.');
+        }
 
         return back()->with('exito', 'Invitación reenviada correctamente.');
     }

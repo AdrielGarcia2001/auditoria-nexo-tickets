@@ -26,6 +26,17 @@ class UserPolicy
         return $user->isAdmin();
     }
 
+    public function reactivar(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    /** Solo admin, y nunca sobre la propia cuenta (la baja/eliminacion es de terceros). */
+    public function eliminar(User $user, User $objetivo): bool
+    {
+        return $user->isAdmin() && $user->id !== $objetivo->id;
+    }
+
     public function desactivar(User $user): bool
     {
         return $user->isAdmin();

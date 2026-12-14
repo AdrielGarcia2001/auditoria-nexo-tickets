@@ -145,25 +145,29 @@ class UsuariosSeguridadTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_puede_alternar_activo(): void
+    public function test_admin_puede_desactivar_usuario(): void
     {
         $admin = $this->user(User::ROLE_ADMIN);
         $usuario = $this->user(User::ROLE_TECNICO);
 
         $this->actingAs($admin)
-            ->post(route('usuarios.alternar', $usuario))
+            ->post(route('usuarios.desactivar', $usuario), ['motivo' => 'Licencia'])
             ->assertRedirect();
 
-        $this->assertDatabaseHas('users', ['id' => $usuario->id, 'activo' => false]);
+        $this->assertDatabaseHas('users', [
+            'id' => $usuario->id,
+            'activo' => false,
+            'estado_cuenta' => User::ESTADO_DESACTIVADA_TEMPORAL,
+        ]);
     }
 
-    public function test_tecnico_no_puede_alternar_activo(): void
+    public function test_tecnico_no_puede_desactivar_usuario(): void
     {
         $tecnico = $this->user(User::ROLE_TECNICO);
         $usuario = $this->user(User::ROLE_TECNICO);
 
         $this->actingAs($tecnico)
-            ->post(route('usuarios.alternar', $usuario))
+            ->post(route('usuarios.desactivar', $usuario), ['motivo' => 'x'])
             ->assertForbidden();
     }
 

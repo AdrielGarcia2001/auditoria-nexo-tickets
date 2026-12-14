@@ -107,7 +107,7 @@ class SitiosController extends Controller
         $sitio->load(['tecnicos', 'contratoSla', 'tickets' => fn ($q) => $q->latest('fecha_entrada')->limit(50)]);
 
         $tecnicosDisponibles = User::where('role', User::ROLE_TECNICO)
-            ->where('activo', true)
+            ->activas()
             ->orderBy('area')
             ->orderBy('name')
             ->get();
@@ -126,6 +126,16 @@ class SitiosController extends Controller
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $datos['tecnicos'] ?? [])));
+
+        // Solo tecnicos habilitados (activos): una baja nunca queda como fijo
+        // aunque se manipule la peticion. Los ya asignados en el historial del
+        // sitio no se tocan salvo re-sincronizacion de la seleccion visible.
+        $ids = array_values(array_intersect($ids, User::whereIn('id', $ids)
+            ->where('role', User::ROLE_TECNICO)
+            ->activas()
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all()));
 
         $sitio->tecnicos()->sync(
             collect($ids)->mapWithKeys(fn ($id) => [$id => ['asignado_por' => $request->user()->id]])->all()

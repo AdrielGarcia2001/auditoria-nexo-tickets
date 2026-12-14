@@ -159,17 +159,23 @@ class SesionesUsuariosInactivosTest extends TestCase
     public function test_admin_puede_seguir_administrando_usuarios_y_reactivar(): void
     {
         $admin = $this->usuario(User::ROLE_ADMIN);
-        $tecnico = $this->usuario(User::ROLE_TECNICO, activo: false);
+        $tecnico = $this->usuario(User::ROLE_TECNICO, activo: false, extra: [
+            'estado_cuenta' => User::ESTADO_DESACTIVADA_TEMPORAL,
+        ]);
 
         $this->actingAs($admin)
             ->get(route('usuarios.index'))
             ->assertOk();
 
         $this->actingAs($admin)
-            ->post(route('usuarios.alternar', $tecnico))
+            ->post(route('usuarios.reactivar', $tecnico))
             ->assertRedirect();
 
-        $this->assertDatabaseHas('users', ['id' => $tecnico->id, 'activo' => true]);
+        $this->assertDatabaseHas('users', [
+            'id' => $tecnico->id,
+            'activo' => true,
+            'estado_cuenta' => User::ESTADO_ACTIVA,
+        ]);
     }
 
     public function test_usuario_reactivado_puede_iniciar_sesion_nuevamente(): void
