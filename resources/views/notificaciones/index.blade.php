@@ -5,7 +5,7 @@
 @section('content')
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">🔔 Notificaciones</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Notificaciones</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">
                 Observaciones de auditoría dirigidas a vos. Decidir qué hacer con el ticket queda en tus manos: la notificación no modifica el ticket.
             </p>

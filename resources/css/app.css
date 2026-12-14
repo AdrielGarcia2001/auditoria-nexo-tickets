@@ -8,18 +8,224 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Public Sans', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Bricolage Grotesque', 'Public Sans', ui-sans-serif, system-ui, sans-serif;
+
+    /* Superficies oscuras de la app (tema dark por defecto) */
+    --color-night-950: #05080f;
     --color-night-900: #070b14;
     --color-night-800: #0a0f1d;
     --color-night-700: #0f172a;
     --color-night-600: #111827;
+
+    /* Azul institucional de marca (deriva del logotipo) */
+    --color-brand-500: #1d4ed8;
+    --color-brand-600: #123f8c;
+    --color-brand-700: #0b2f6b;
+    --color-brand-800: #08234f;
+    --color-brand-900: #061a3c;
+
+    /* Acento cyan del sistema. cy-500 es el sólido interactivo:
+       blanco sobre #0e7490 = 5.0:1 (AA). cy-400 queda como acento
+       luminoso solo sobre fondos oscuros (texto/icono/borde). */
+    --color-cy-300: #67e8f9;
     --color-cy-400: #22d3ee;
-    --color-cy-500: #06b6d4;
+    --color-cy-500: #0e7490;
+    --color-cy-600: #0891b2;
+    --color-cy-700: #155e75;
+
+    /* Naranja reservado al sello de auditoría (motivo propietario) */
+    --color-seal-500: #f97316;
+    --color-seal-600: #ea580c;
+}
+
+:root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 /* Alpine: oculta elementos hasta que x-cloak se elimina tras la inicialización */
 [x-cloak] { display: none !important; }
 
-/* Scroll suave para anclas de la landing */
+/* Esquema nativo por tema: sin esto, el popup de <select>/<datalist>, el
+   indicador de fecha, los spinners y el autofill se pintan como "claro"
+   aunque la pagina este en oscuro (opciones blancas sobre popup blanco). */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+
+/* Scroll suave para anclas */
 html { scroll-behavior: smooth; }
+
+@layer components {
+::selection { background: rgba(34, 211, 238, 0.35); }
+
+/* Indicador de foco visible en todo el sistema (AA) */
+:focus-visible {
+    outline: 2px solid #0e7490;
+    outline-offset: 2px;
+}
+.dark :focus-visible { outline-color: #22d3ee; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ===== Componentes del sistema de diseño ===== */
+
+.btn-primary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    border-radius: 0.75rem; padding: 0.625rem 1.125rem;
+    font-size: 0.875rem; font-weight: 600; line-height: 1.25rem;
+    background-color: #0e7490; color: #ffffff; border: 1px solid transparent;
+    transition: background-color 180ms var(--ease-out), transform 160ms var(--ease-out);
+    cursor: pointer; text-decoration: none;
+}
+.btn-primary:hover { background-color: #155e75; }
+.btn-primary:active { transform: scale(0.97); }
+.dark .btn-primary { background-color: #22d3ee; color: #070b14; }
+.dark .btn-primary:hover { background-color: #67e8f9; }
+
+.btn-secondary {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    border-radius: 0.75rem; padding: 0.625rem 1.125rem;
+    font-size: 0.875rem; font-weight: 600; line-height: 1.25rem;
+    background-color: #ffffff; color: #334155; border: 1px solid #cbd5e1;
+    transition: background-color 180ms var(--ease-out), transform 160ms var(--ease-out), border-color 180ms var(--ease-out);
+    cursor: pointer; text-decoration: none;
+}
+.btn-secondary:hover { background-color: #f1f5f9; border-color: #94a3b8; }
+.btn-secondary:active { transform: scale(0.97); }
+.dark .btn-secondary { background-color: rgba(255, 255, 255, 0.05); color: #e2e8f0; border-color: rgba(255, 255, 255, 0.14); }
+.dark .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.25); }
+
+.icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    border-radius: 9999px; padding: 0.5rem; color: #64748b;
+    transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 160ms var(--ease-out);
+    cursor: pointer;
+}
+.icon-btn:hover { background-color: #e2e8f0; color: #0f172a; }
+.icon-btn:active { transform: scale(0.94); }
+.dark .icon-btn { color: #94a3b8; }
+.dark .icon-btn:hover { background-color: rgba(255, 255, 255, 0.1); color: #ffffff; }
+
+.input-field {
+    width: 100%; border-radius: 0.75rem; padding: 0.625rem 0.75rem;
+    font-size: 0.875rem; line-height: 1.25rem;
+    background-color: #ffffff; border: 1px solid #cbd5e1; color: #0f172a;
+    transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+.input-field::placeholder { color: #64748b; }
+.input-field:focus {
+    outline: none; border-color: #0891b2;
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.28);
+}
+.dark .input-field {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.12); color: #ffffff;
+}
+.dark .input-field::placeholder { color: #7d8aa0; }
+.dark .input-field:focus { border-color: #22d3ee; }
+
+.card-panel {
+    background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+}
+.dark .card-panel {
+    background-color: #0a0f1d; border-color: rgba(255, 255, 255, 0.09);
+    box-shadow: none;
+}
+
+/* Tarjeta enlazada: se eleva 2px al pasar el cursor (solo si es enlace) */
+.kpi-link { transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out), background-color 180ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+    .kpi-link:hover { transform: translateY(-2px); }
+}
+.kpi-link:active { transform: scale(0.98); }
+
+.eyebrow {
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: #0e7490;
+}
+.dark .eyebrow { color: #22d3ee; }
+
+/* Fondo blueprint sutil para hero (landing/login) */
+.bg-blueprint {
+    background-image:
+        linear-gradient(to right, rgba(11, 47, 107, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(11, 47, 107, 0.055) 1px, transparent 1px);
+    background-size: 44px 44px;
+}
+.dark .bg-blueprint {
+    background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}
+
+/* ===== Sidebar: drawer móvil + colapso de escritorio ===== */
+#menu-lateral {
+    transition: transform 280ms var(--ease-drawer), width 250ms var(--ease-out);
+}
+#menu-lateral::-webkit-scrollbar { width: 6px; }
+#menu-lateral::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 9999px; }
+
+/* ===== Controles nativos: caret, autofill y placeholders ===== */
+input, textarea, select { caret-color: #0e7490; }
+.dark input, .dark textarea, .dark select { caret-color: #22d3ee; }
+
+input:-webkit-autofill,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:focus {
+    -webkit-text-fill-color: #0f172a;
+    caret-color: #0f172a;
+    -webkit-box-shadow: inset 0 0 0 1000px #f1f5f9;
+    transition: background-color 9999s ease-in-out 0s;
+}
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:focus,
+.dark textarea:-webkit-autofill,
+.dark textarea:-webkit-autofill:focus,
+.dark select:-webkit-autofill,
+.dark select:-webkit-autofill:focus {
+    -webkit-text-fill-color: #ffffff;
+    caret-color: #22d3ee;
+    -webkit-box-shadow: inset 0 0 0 1000px #111827;
+}
+
+@media (min-width: 1024px) {
+    /* !important: estas reglas viven en @layer components pero deben ganarle
+       a las utilidades w-64/px-3 de @layer utilities (la capa posterior gana
+       sobre la anterior sin importar especificidad). */
+    .sidebar-collapsed #menu-lateral { width: 5rem !important; }
+    .sidebar-collapsed .nav-label,
+    .sidebar-collapsed .nav-section-label,
+    .sidebar-collapsed .sidebar-brand-text,
+    .sidebar-collapsed .nav-badge { display: none !important; }
+    .sidebar-collapsed .nav-link {
+        justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important;
+    }
+}
+}
+
+/* Buscador superior del header: colores explicitos por tema (sin capa: le
+   ganan a las utilidades solo en este campo). El fondo y el foco siguen
+   rigiendose por las clases Tailwind del input. */
+#buscador-superior {
+    color: #0f172a;
+    caret-color: #0e7490;
+}
+#buscador-superior::placeholder { color: #475569; }
+.dark #buscador-superior {
+    color: #ffffff;
+    caret-color: #22d3ee;
+}
+.dark #buscador-superior::placeholder { color: #cbd5e1; }

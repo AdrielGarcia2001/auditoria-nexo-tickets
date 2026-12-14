@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">🔎 Auditorías de trabajos</h1>
+        <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Auditorías de trabajos</h1>
         <p class="text-sm text-slate-500 dark:text-slate-400">Verificaciones registradas por el perfil Auditor. Son inmutables: una nueva revisión genera un registro nuevo.</p>
     </div>
 

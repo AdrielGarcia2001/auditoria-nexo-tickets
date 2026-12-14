@@ -96,8 +96,10 @@ class AutorizacionSitiosTest extends TestCase
             ->assertRedirect();
         $this->post(route('tickets.crear.store'), $this->datosTicket('T-AJENO', $sitioAjeno->id))
             ->assertForbidden();
+        // Sin sitio: permitido (el campo ya no se muestra en el formulario).
         $this->post(route('tickets.crear.store'), $this->datosTicket('T-SIN-SITIO'))
-            ->assertForbidden();
+            ->assertRedirect();
+        $this->assertDatabaseHas('tickets', ['numero_orden' => 'T-SIN-SITIO', 'sitio_id' => null]);
     }
 
     public function test_admin_puede_crear_ticket_sin_sitio(): void
@@ -105,5 +107,96 @@ class AutorizacionSitiosTest extends TestCase
         $this->actingAs($this->user(User::ROLE_ADMIN))
             ->post(route('tickets.crear.store'), $this->datosTicket('T-ADMIN'))
             ->assertRedirect();
+    }
+
+    public function test_admin_puede_crear_sitio_en_cualquier_provincia(): void
+    {
+        Sitio::create(['nombre' => 'Existente', 'provincia_codigo' => 'A36', 'provincia_nombre' => 'FORMOSA']);
+
+        $admin = $this->user(User::ROLE_ADMIN);
+
+        $this->actingAs($admin)
+            ->get(route('sitios.crear'))
+            ->assertOk()
+            ->assertSee('FORMOSA');
+
+        $this->actingAs($admin)
+            ->post(route('sitios.store'), [
+                'nombre' => 'Sitio Nuevo',
+                'calle' => 'Calle 1',
+                'provincia_codigo' => 'A36',
+            ])
+            ->assertRedirect(route('sitios.show', Sitio::where('nombre', 'Sitio Nuevo')->firstOrFail()));
+
+        $this->assertDatabaseHas('sitios', [
+            'nombre' => 'Sitio Nuevo',
+            'provincia_codigo' => 'A36',
+            'provincia_nombre' => 'FORMOSA',
+            'zona_id' => null,
+        ]);
+    }
+
+    public function test_supervisor_puede_crear_sitio_solo_en_su_provincia(): void
+    {
+        $propia = Zona::create(['nombre' => 'Propia', 'codigo' => 'ZP']);
+        $ajena = Zona::create(['nombre' => 'Ajena', 'codigo' => 'ZA']);
+        Sitio::create(['nombre' => 'En Propia', 'zona_id' => $propia->id, 'provincia_codigo' => 'A36', 'provincia_nombre' => 'FORMOSA']);
+        Sitio::create(['nombre' => 'En Ajena', 'zona_id' => $ajena->id, 'provincia_codigo' => 'A44', 'provincia_nombre' => 'CORRIENTES']);
+        $supervisor = $this->supervisorConZona($propia);
+
+        $this->actingAs($supervisor)
+            ->get(route('sitios.crear'))
+            ->assertOk()
+            ->assertSee('FORMOSA')
+            ->assertDontSee('CORRIENTES');
+
+        // Manipulacion: pedir la provincia ajena aunque exista en el sistema.
+        $this->actingAs($supervisor)
+            ->post(route('sitios.store'), [
+                'nombre' => 'Sitio Manipulado',
+                'provincia_codigo' => 'A44',
+            ])
+            ->assertSessionHasErrors('provincia_codigo');
+
+        $this->assertDatabaseMissing('sitios', ['nombre' => 'Sitio Manipulado']);
+
+        // En su provincia si puede.
+        $this->actingAs($supervisor)
+            ->post(route('sitios.store'), [
+                'nombre' => 'Sitio Propio',
+                'provincia_codigo' => 'A36',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('sitios', ['nombre' => 'Sitio Propio', 'provincia_codigo' => 'A36']);
+    }
+
+    public function test_tecnicos_y_auditor_no_pueden_crear_sitios(): void
+    {
+        Sitio::create(['nombre' => 'Existente', 'provincia_codigo' => 'A36', 'provincia_nombre' => 'FORMOSA']);
+
+        $cuadrilla = User::factory()->create([
+            'role' => User::ROLE_TECNICO, 'area' => 'mantenimiento',
+            'activo' => true, 'password_cambiado' => true,
+        ]);
+        $limpieza = User::factory()->create([
+            'role' => User::ROLE_TECNICO, 'area' => 'limpieza',
+            'activo' => true, 'password_cambiado' => true,
+        ]);
+
+        foreach ([$cuadrilla, $limpieza, $this->user(User::ROLE_AUDITOR)] as $usuario) {
+            $this->actingAs($usuario)
+                ->get(route('sitios.crear'))
+                ->assertForbidden();
+
+            $this->actingAs($usuario)
+                ->post(route('sitios.store'), [
+                    'nombre' => 'Sitio Prohibido',
+                    'provincia_codigo' => 'A36',
+                ])
+                ->assertForbidden();
+        }
+
+        $this->assertDatabaseMissing('sitios', ['nombre' => 'Sitio Prohibido']);
     }
 }

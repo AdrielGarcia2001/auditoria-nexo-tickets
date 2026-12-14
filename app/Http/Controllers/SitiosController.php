@@ -7,6 +7,7 @@ use App\Models\Sitio;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class SitiosController extends Controller
 {
@@ -17,14 +18,85 @@ class SitiosController extends Controller
 
         $sitios = Sitio::query()
             ->withCount(['tickets', 'tecnicos'])
-            ->with('contratoSla', 'zona')
+            ->with('contratoSla')
             ->when($busqueda !== '', fn ($q) => $q->where('nombre', 'like', '%'.$busqueda.'%')
                 ->orWhere('calle', 'like', '%'.$busqueda.'%'))
+            // Alcance de autorizacion del supervisor: sus zonas asignadas
+            // (dato historico interno, sin clasificacion visible en la UI).
             ->when($usuario->isSupervisor(), fn ($q) => $q->whereIn('zona_id', $usuario->zonaIds()))
             ->orderBy('nombre')
             ->paginate(25);
 
         return view('sitios.index', compact('sitios', 'busqueda', 'usuario'));
+    }
+
+    /**
+     * Provincias que este usuario puede usar al crear sitios.
+     * Admin: todas las presentes en sitios existentes.
+     * Supervisor: las provincias operativas autorizadas
+     * (User::provinciasAutorizadas(), fuente unica config/nexo.php)
+     * que ademas existan en sitios cargados.
+     *
+     * @return array<string, string> codigo => nombre
+     */
+    private function provinciasParaCrear(User $usuario): array
+    {
+        $query = Sitio::query()
+            ->select('provincia_codigo', 'provincia_nombre')
+            ->whereNotNull('provincia_codigo')
+            ->distinct();
+
+        if ($usuario->isSupervisor()) {
+            $query->whereIn('provincia_codigo', $usuario->provinciasAutorizadas());
+        }
+
+        return $query->orderBy('provincia_nombre')
+            ->get()
+            ->mapWithKeys(fn ($s) => [$s->provincia_codigo => $s->provincia_nombre])
+            ->all();
+    }
+
+    public function crear()
+    {
+        Gate::authorize('create', Sitio::class);
+
+        return view('sitios.crear', [
+            'provincias' => $this->provinciasParaCrear(auth()->user()),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        Gate::authorize('create', Sitio::class);
+
+        $provincias = $this->provinciasParaCrear($request->user());
+
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'max:255'],
+            'calle' => ['nullable', 'string', 'max:255'],
+            'provincia_codigo' => ['required', Rule::in(array_keys($provincias))],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'notas' => ['nullable', 'string'],
+        ], [
+            'provincia_codigo.in' => 'La provincia elegida no está dentro de tu ámbito autorizado.',
+        ]);
+
+        // El nombre de la provincia sale del servidor, nunca del cliente.
+        $sitio = Sitio::create([
+            'nombre' => $datos['nombre'],
+            'calle' => $datos['calle'] ?? null,
+            'provincia_codigo' => $datos['provincia_codigo'],
+            'provincia_nombre' => $provincias[$datos['provincia_codigo']],
+            'lat' => $datos['lat'] ?? null,
+            'lng' => $datos['lng'] ?? null,
+            'notas' => $datos['notas'] ?? null,
+            'zona_id' => null,
+        ]);
+
+        return redirect()
+            ->route('sitios.show', $sitio)
+            ->with('exito', 'Sitio creado correctamente.');
     }
 
     public function show(Sitio $sitio)

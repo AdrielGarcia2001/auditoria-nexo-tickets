@@ -4,14 +4,14 @@
 
 @section('content')
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">💰 Control de gasto por mes</h1>
+        <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Control de gasto por mes</h1>
         <p class="text-sm text-slate-500 dark:text-slate-400">Comparación de gastos de pedidos y total de material consumido por mes, en porcentajes.</p>
     </div>
 
     {{-- ALTA DE INSUMOS --}}
     <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">➕ Nuevo insumo</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Nuevo insumo</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Cargá un insumo con su precio unitario para usarlo en los tickets.</p>
 
             @if ($errors->any())
@@ -29,27 +29,27 @@
                 <div class="sm:col-span-2">
                     <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Nombre del insumo</label>
                     <input type="text" name="nombre_articulo" value="{{ old('nombre_articulo') }}" required maxlength="150"
-                           placeholder="Ej.: Focos LED 40W" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           placeholder="Ej.: Focos LED 40W" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                 </div>
                 <div>
                     <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Código (opcional)</label>
                     <input type="text" name="codigo" value="{{ old('codigo') }}" maxlength="50"
-                           placeholder="Ej.: FOC-40" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           placeholder="Ej.: FOC-40" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                 </div>
                 <div>
                     <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Precio unitario ($)</label>
                     <input type="number" name="precio_unitario" value="{{ old('precio_unitario') }}" required min="0" step="0.01"
-                           placeholder="0.00" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           placeholder="0.00" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                 </div>
                 <div>
                     <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Stock actual</label>
                     <input type="number" name="stock_actual" value="{{ old('stock_actual', 0) }}" min="0" step="1"
-                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                 </div>
                 <div>
                     <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Stock mínimo</label>
                     <input type="number" name="stock_minimo" value="{{ old('stock_minimo', 0) }}" min="0" step="1"
-                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                 </div>
                 <div class="sm:col-span-2">
                     <button class="w-full rounded-xl bg-cy-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cy-500/20 hover:bg-cy-400 transition-colors active:scale-95">Cargar insumo</button>
@@ -58,7 +58,7 @@
         </div>
 
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">📦 Insumos cargados</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Insumos cargados</h2>
             <div class="mt-3 max-h-80 overflow-auto">
                 <table class="min-w-full text-sm">
                     <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">
@@ -107,7 +107,7 @@
     {{-- SELECTOR DE TIPO DE GRAFICO --}}
     <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-4 shadow-lg">
         <div>
-            <h2 class="font-semibold text-slate-900 dark:text-white">📊 Visualización</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Visualización</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Elegí el tipo de gráfico para ver la distribución del gasto.</p>
         </div>
         <div class="inline-flex rounded-lg bg-slate-200 dark:bg-white/10 p-1 ring-1 ring-slate-200 dark:ring-white/10">
@@ -144,12 +144,12 @@
     {{-- GRAFICOS CHART.JS --}}
     <div id="grafico-chart" class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-5 shadow-sm">
-            <h2 class="font-semibold text-slate-900 dark:text-white">🍩 Gasto por mes</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">🍩 Gasto por mes</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Distribución porcentual del gasto entre los meses comparados.</p>
             <div class="relative mt-3 h-64"><canvas id="chart-gasto-mes"></canvas></div>
         </div>
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-5 shadow-sm">
-            <h2 class="font-semibold text-slate-900 dark:text-white">🍩 Gasto por insumo</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">🍩 Gasto por insumo</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Distribución porcentual del gasto entre los insumos.</p>
             <div class="relative mt-3 h-64"><canvas id="chart-gasto-insumo"></canvas></div>
         </div>
@@ -163,7 +163,7 @@
     {{-- GRAFICOS LINEALES (HTML puro) --}}
     <div id="grafico-lineal" style="display:none;">
         <div class="mt-5 rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-5 shadow-sm">
-            <h2 class="font-semibold text-slate-900 dark:text-white">📈 Gasto por mes (%)</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">📈 Gasto por mes (%)</h2>
             @if ($porMes)
                 <div class="mt-4 space-y-3">
                     @foreach ($porMes as $mes => $datos)
@@ -186,7 +186,7 @@
         </div>
 
         <div class="mt-5 rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-5 shadow-sm">
-            <h2 class="font-semibold text-slate-900 dark:text-white">🧾 Gasto por insumo (%)</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Gasto por insumo (%)</h2>
             @if ($porArticulo)
                 <div class="mt-4 space-y-3">
                     @foreach ($porArticulo as $articulo)
@@ -211,7 +211,7 @@
 
     {{-- COMPARATIVA TABLA (siempre visible) --}}
     <div class="mt-5 rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-5 shadow-sm">
-        <h2 class="font-semibold text-slate-900 dark:text-white">📊 Comparativa entre meses</h2>
+        <h2 class="font-display font-semibold text-slate-900 dark:text-white">Comparativa entre meses</h2>
         <div class="mt-3 overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">

@@ -203,13 +203,17 @@ class ImportadorExcel extends Component
 
                 $cambiosAplicados = 0;
                 foreach ($modificados as $item) {
-                    if ($this->importador()->aplicarCambios(
-                        $item['ticket'],
-                        $item['fila'],
-                        auth()->user(),
-                        $item['hoja']
-                    )) {
-                        $cambiosAplicados++;
+                    try {
+                        if ($this->importador()->aplicarCambios(
+                            $item['ticket'],
+                            $item['fila'],
+                            auth()->user(),
+                            $item['hoja']
+                        )) {
+                            $cambiosAplicados++;
+                        }
+                    } catch (\Throwable $e) {
+                        $todosFallidos[] = $e->getMessage();
                     }
                 }
 

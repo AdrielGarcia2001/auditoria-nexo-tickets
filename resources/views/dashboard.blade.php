@@ -3,242 +3,199 @@
 @section('title', 'Dashboard')
 
 @section('content')
-    {{-- Hero section con saludo y stats rápidas --}}
-    <div class="mb-6 rounded-2xl bg-gradient-to-br from-white dark:from-night-800 to-slate-100 dark:to-night-900 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-                <div class="flex items-center gap-2 text-xs font-medium text-cyan-600 dark:text-cy-400 uppercase tracking-wider mb-1">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v3a1 1 0 001 1h3m3 0h3a1 1 0 001-1v-3m3 0l-4 4m-8 4l-4-4m0 0L3 17m9 4l7-7br"/>
-                    </svg>
-                    Domingo, 13 de diciembre de 2026
-                </div>
-                <h1 class="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-    Buen día, {{ auth()->user()->name }} 👋
-</h1>
-                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-                    @if ($usuario->isAdmin())
-                        Hay <span class="font-semibold text-slate-900 dark:text-white">{{ $stats['nuevos'] ?? 0 }}</span> tickets activos, de los cuales <span class="font-semibold text-red-600 dark:text-red-400">{{ $stats['vencidos'] ?? 0 }}</span> están fuera de SLA. El cumplimiento de SLA del equipo es <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ number_format($stats['cumplimiento_sla'] ?? 0, 1) }}%</span>.
-                    @elseif ($usuario->isSupervisor())
-                        Datos de tus zonas y técnicos asignados.
-                    @else
-                        Tus tickets asignados.
-                    @endif
-                </p>
-            </div>
+    @php($hora = now()->hour)
+    @php($saludo = $hora < 12 ? 'Buenos días' : ($hora < 20 ? 'Buenas tardes' : 'Buenas noches'))
+    @php($cumplimiento = min(100, max(0, (float) ($stats['cumplimiento_sla'] ?? 0))))
 
-            <div class="flex gap-3 pt-4 md:pt-0">
-                <a href="{{ route('tickets.crear') }}"
-                   class="flex items-center gap-2 rounded-xl bg-cy-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-cy-500/20 hover:bg-cy-400 transition-all active:scale-95">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-                    </svg>
+    {{-- Encabezado --}}
+    <div class="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+            <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cy-500 dark:text-cy-400">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="2"/><path stroke-linecap="round" d="M3 10h18M8 3v4m8-4v4"/>
+                </svg>
+                {{ ucfirst(now()->locale('es')->translatedFormat('l, j \\d\\e F \\d\\e Y')) }}
+            </p>
+            <h1 class="mt-1.5 font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {{ $saludo }}, {{ auth()->user()->name }}
+            </h1>
+            <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                @if ($usuario->isAdmin())
+                    Hay <span class="font-semibold text-slate-800 dark:text-slate-100">{{ $stats['nuevos'] ?? 0 }}</span> tickets activos{{ isset($stats['vencidos']) && $stats['vencidos'] > 0 ? ', de los cuales ' : '' }}@if (($stats['vencidos'] ?? 0) > 0)<span class="font-semibold text-red-600 dark:text-red-400">{{ $stats['vencidos'] }}</span> están fuera de SLA. @endif El cumplimiento de SLA del equipo es <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ number_format($stats['cumplimiento_sla'] ?? 0, 1) }}%</span>.
+                @elseif ($usuario->isSupervisor())
+                    Datos de tus zonas y técnicos asignados.
+                @else
+                    Tus tickets asignados.
+                @endif
+            </p>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+            @if ($usuario->puedeGestionar())
+                <a href="{{ route('tickets.crear') }}" class="btn-primary">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
                     Nuevo ticket
                 </a>
-                <a href="{{ route('tickets.index') }}"
-                   class="flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-5 py-3 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                    </svg>
-                    Ver tickets
+            @endif
+            <a href="{{ route('tickets.index') }}" class="btn-secondary">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path stroke-linecap="round" stroke-dasharray="2.5 2.5" d="M15.5 6v12"/></svg>
+                Ver tickets
+            </a>
+        </div>
+    </div>
+
+    {{-- Indicadores (enlazados a la lista filtrada) --}}
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <a href="{{ route('tickets.index') }}?filtroEstado=nuevo" class="card-panel kpi-link block p-5">
+            <div class="flex items-start justify-between">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Tickets nuevos</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-50 text-cy-500 dark:bg-cy-400/10 dark:text-cy-300" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </span>
+            </div>
+            <p class="mt-2 text-3xl font-bold tabular-nums text-slate-900 dark:text-white">{{ $stats['nuevos'] ?? 0 }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Creados hoy</p>
+        </a>
+
+        <a href="{{ route('tickets.index') }}?filtroEstado=resuelto" class="card-panel kpi-link block p-5">
+            <div class="flex items-start justify-between">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Resueltos</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-400/10 dark:text-amber-300" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                </span>
+            </div>
+            <p class="mt-2 text-3xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{{ $stats['resueltos'] ?? 0 }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Pendientes de cierre</p>
+        </a>
+
+        <a href="{{ route('tickets.index') }}?filtroEstado=cerrado" class="card-panel kpi-link block p-5">
+            <div class="flex items-start justify-between">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Cerrados</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3.75 6.75a8.25 8.25 0 1 1 8.25-8.25 8.25 8.25 0 0 1-8.25 8.25z"/></svg>
+                </span>
+            </div>
+            <p class="mt-2 text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{ $stats['cerrados'] ?? 0 }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Cerrados con auditoría</p>
+        </a>
+
+        <a href="{{ route('tickets.index') }}?filtroSla=vencido" class="card-panel kpi-link block p-5">
+            <div class="flex items-start justify-between">
+                <p class="text-sm font-medium text-slate-500 dark:text-slate-400">SLA vencido</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-400/10 dark:text-red-300" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M10.3 3.9 1.8 18a2.25 2.25 0 0 0 2 3.4h16.4a2.25 2.25 0 0 0 2-3.4L13.7 3.9a2.25 2.25 0 0 0-3.4 0z"/></svg>
+                </span>
+            </div>
+            <p class="mt-2 text-3xl font-bold tabular-nums text-red-600 dark:text-red-400">{{ $stats['vencidos'] ?? 0 }}</p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Fuera de SLA · Ver los tickets</p>
+        </a>
+    </div>
+
+    {{-- Segunda fila: cumplimiento + panel contextual --}}
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+
+        <section class="card-panel p-6 lg:col-span-2" aria-labelledby="titulo-cumplimiento">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 id="titulo-cumplimiento" class="font-display text-base font-bold text-slate-900 dark:text-white">Cumplimiento de SLA</h2>
+                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Tickets cerrados dentro del plazo del sitio.</p>
+                </div>
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-50 text-cy-500 dark:bg-cy-400/10 dark:text-cy-300" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5V12l3 2"/></svg>
+                </span>
+            </div>
+            <p class="mt-4 text-4xl font-bold tabular-nums text-slate-900 dark:text-white">{{ number_format($stats['cumplimiento_sla'] ?? 0, 1) }}<span class="text-xl text-slate-400">%</span></p>
+            <div class="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ number_format($cumplimiento, 1) }}" aria-label="Cumplimiento de SLA">
+                <div class="h-full rounded-full bg-emerald-500 transition-[width] duration-500" style="width: {{ $cumplimiento }}%"></div>
+            </div>
+            <div class="mt-5 space-y-2 border-t border-slate-200 pt-4 text-sm dark:border-white/10">
+                <a href="{{ route('tickets.index') }}?filtroSla=por_vencer" class="flex items-center justify-between rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-100 dark:hover:bg-white/5">
+                    <span class="text-slate-600 dark:text-slate-300">Por vencer en 24 h</span>
+                    <span class="font-bold tabular-nums text-amber-600 dark:text-amber-400">{{ $stats['por_vencer'] ?? 0 }}</span>
+                </a>
+                <a href="{{ route('tickets.index') }}?filtroSla=vencido" class="flex items-center justify-between rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-100 dark:hover:bg-white/5">
+                    <span class="text-slate-600 dark:text-slate-300">Vencidos</span>
+                    <span class="font-bold tabular-nums text-red-600 dark:text-red-400">{{ $stats['vencidos'] ?? 0 }}</span>
                 </a>
             </div>
-        </div>
-    </div>
+        </section>
 
-    {{-- Primera fila: tarjetas de métricas principales --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        <div class="rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-5 shadow-sm hover:bg-slate-200 dark:hover:bg-white/10 transition-colors group">
-            <div class="flex items-center justify-between mb-2">
-                <div class="text-sm font-medium text-slate-500 dark:text-slate-400">Tickets nuevos</div>
-                <div class="p-2 bg-blue-500/10 rounded-lg text-blue-600 dark:text-blue-400 group-hover:bg-blue-500/20 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                    </svg>
+        @if ($infoAdmin)
+            <section class="card-panel p-6 lg:col-span-3" aria-labelledby="titulo-resumen">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 id="titulo-resumen" class="font-display text-base font-bold text-slate-900 dark:text-white">Resumen del sistema</h2>
+                        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Datos generales de la operación.</p>
+                    </div>
+                    <a href="{{ route('control.index') }}" class="shrink-0 text-xs font-semibold text-cy-500 hover:underline dark:text-cy-400">Panel de control →</a>
                 </div>
-            </div>
-            <div class="text-3xl font-bold text-slate-900 dark:text-white">{{ $stats['nuevos'] ?? 0 }}</div>
-            <div class="mt-1 text-xs text-emerald-600 dark:text-emerald-400">Creados hoy</div>
-        </div>
-
-        <div class="rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-5 shadow-sm hover:bg-slate-200 dark:hover:bg-white/10 transition-colors group">
-            <div class="flex items-center justify-between mb-2">
-                <div class="text-sm font-medium text-slate-500 dark:text-slate-400">Resueltos (pendientes de cierre)</div>
-                <div class="p-2 bg-amber-500/10 rounded-lg text-amber-600 dark:text-amber-400 group-hover:bg-amber-500/20 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
+                <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    @foreach ([[$infoAdmin['total_usuarios'], 'Usuarios'], [$infoAdmin['total_supervisores'], 'Supervisores'], [$infoAdmin['total_tecnicos'], 'Técnicos'], [$infoAdmin['total_zonas'], 'Zonas activas'], [$infoAdmin['total_sitios'], 'Sitios']] as [$valor, $etiqueta])
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center dark:border-white/10 dark:bg-white/5">
+                            <p class="text-2xl font-bold tabular-nums text-slate-900 dark:text-white">{{ $valor }}</p>
+                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $etiqueta }}</p>
+                        </div>
+                    @endforeach
                 </div>
-            </div>
-            <div class="text-3xl font-bold text-amber-600 dark:text-amber-400">{{ $stats['resueltos'] ?? 0 }}</div>
-            <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Pendientes de cierre</div>
-        </div>
-
-        <div class="rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-5 shadow-sm hover:bg-slate-200 dark:hover:bg-white/10 transition-colors group">
-            <div class="flex items-center justify-between mb-2">
-                <div class="text-sm font-medium text-slate-500 dark:text-slate-400">Cerrados</div>
-                <div class="p-2 bg-emerald-500/10 rounded-lg text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-500/20 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-emerald-600 dark:text-emerald-400">{{ $stats['cerrados'] ?? 0 }}</div>
-            <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tickets cerrados</div>
-        </div>
-
-        <div class="rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-5 shadow-sm hover:bg-slate-200 dark:hover:bg-white/10 transition-colors group">
-            <div class="flex items-center justify-between mb-2">
-                <div class="text-sm font-medium text-slate-500 dark:text-slate-400">SLA vencido</div>
-                <div class="p-2 bg-red-500/10 rounded-lg text-red-600 dark:text-red-400 group-hover:bg-red-500/20 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-red-600 dark:text-red-400">{{ $stats['vencidos'] ?? 0 }}</div>
-            <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Fuera de SLA</div>
-        </div>
-    </div>
-
-    {{-- Segunda fila: tarjetas de acción rápida --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        {{-- SLA vencido (acción) --}}
-        <a href="{{ route('tickets.index') }}?filtroSla=vencido"
-           class="rounded-2xl bg-red-500/10 border border-red-500/20 p-5 shadow-sm hover:bg-red-500/20 hover:border-red-500/30 transition-colors group">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <div class="text-sm font-medium text-red-600 dark:text-red-400">⚠️ SLA vencido</div>
-                    <div class="text-[10px] text-red-500/70 uppercase tracking-wider mt-0.5">Requiere atención inmediata</div>
-                </div>
-                <div class="p-2 bg-red-500/20 rounded-lg text-red-500 group-hover:bg-red-500/30 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-red-600 dark:text-red-400">{{ $stats['vencidos'] ?? 0 }}</div>
-            <div class="mt-2 block">
-                <span class="text-xs font-medium text-red-600 dark:text-red-400 inline-flex items-center gap-1">
-                    Ver tickets →
-                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </span>
-            </div>
-        </a>
-
-        {{-- Por vencer (24h) --}}
-        <a href="{{ route('tickets.index') }}?filtroSla=por_vencer"
-           class="rounded-2xl bg-amber-500/10 border border-amber-500/20 p-5 shadow-sm hover:bg-amber-500/20 hover:border-amber-500/30 transition-colors group">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <div class="text-sm font-medium text-amber-600 dark:text-amber-400">⏳ Por vencer (24h)</div>
-                    <div class="text-[10px] text-amber-500/70 uppercase tracking-wider mt-0.5">Vence en las próximas 24 horas</div>
-                </div>
-                <div class="p-2 bg-amber-500/20 rounded-lg text-amber-500 group-hover:bg-amber-500/30 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-amber-600 dark:text-amber-400">{{ $stats['por_vencer'] ?? 0 }}</div>
-            <div class="mt-2 block">
-                <span class="text-xs font-medium text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
-                    Ver tickets →
-                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </span>
-            </div>
-        </a>
-
-        {{-- Tickets Nuevos (renombrado de "Nuevos") --}}
-        <a href="{{ route('tickets.index') }}?filtroEstado=nuevo"
-           class="rounded-2xl bg-cy-500/10 border border-cy-500/20 p-5 shadow-sm hover:bg-cy-500/20 hover:border-cy-500/30 transition-colors group">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <div class="text-sm font-medium text-cyan-600 dark:text-cy-400">🆕 Tickets nuevos</div>
-                    <div class="text-[10px] text-cy-500/70 uppercase tracking-wider mt-0.5">Tickets creados recientemente</div>
-                </div>
-                <div class="p-2 bg-cy-500/20 rounded-lg text-cy-500 group-hover:bg-cy-500/30 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-cyan-600 dark:text-cy-400">{{ $stats['nuevos'] ?? 0 }}</div>
-            <div class="mt-2 block">
-                <span class="text-xs font-medium text-cyan-600 dark:text-cy-400 inline-flex items-center gap-1">
-                    Ver tickets →
-                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </span>
-            </div>
-        </a>
-
-        {{-- Alertas sin leer --}}
-        <a href="{{ route('alertas.index') }}"
-           class="rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-5 shadow-sm hover:bg-slate-200 dark:hover:bg-white/10 transition-colors group">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <div class="text-sm font-medium text-slate-500 dark:text-slate-400">⏰ Alertas sin leer</div>
-                    <div class="text-[10px] text-slate-500/70 uppercase tracking-wider mt-0.5">Notificaciones de auditoría pendientes</div>
-                </div>
-                <div class="p-2 bg-slate-500/20 rounded-lg text-slate-500 dark:text-slate-400 group-hover:bg-slate-500/30 transition-colors">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a-2 2 0 01-2 2 2 2 0 01-2-2v-1m6 0a-2 2 0 01-2-2 2 2 0 01-2-2v-1m4-1h.01M7 15a2 2 0 012-2h2.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01-.293.707V19a2 2 0 01-2 2h-2a2 2 0 01-2-2v-1z"/>
-                    </svg>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-slate-500 dark:text-slate-400">{{ $stats['alertas_sin_leer'] ?? 0 }}</div>
-            <div class="mt-2 block">
-                <span class="text-xs font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
-                    Ver alertas →
-                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </span>
-            </div>
-        </a>
-    </div>
-
-    {{-- INFO CON DATOS: solo administrador --}}
-    @if ($infoAdmin)
-        <div class="rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <div class="flex items-center justify-between mb-6">
-                <div>
-                    <h2 class="font-semibold text-slate-900 dark:text-white">📊 Resumen del sistema</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Datos generales de la operación.</p>
-                </div>
-                <a href="{{ route('control.index') }}"
-                   class="text-xs font-medium text-cyan-600 dark:text-cy-400 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors">
-                    Panel de control →
+                <a href="{{ route('alertas.index') }}" class="mt-4 flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 transition-colors hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
+                    <span class="text-sm font-medium text-slate-700 dark:text-slate-200">Alertas sin leer</span>
+                    <span class="inline-flex items-center gap-2">
+                        <span class="text-lg font-bold tabular-nums text-slate-900 dark:text-white">{{ $stats['alertas_sin_leer'] ?? 0 }}</span>
+                        <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+                    </span>
                 </a>
-            </div>
-            <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                <div class="rounded-xl bg-slate-100 dark:bg-white/5 p-4 text-center border border-slate-200 dark:border-white/5">
-                    <div class="text-2xl font-bold text-slate-900 dark:text-white">{{ $infoAdmin['total_usuarios'] }}</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Usuarios</div>
+            </section>
+        @else
+            <section class="card-panel p-6 lg:col-span-3" aria-labelledby="titulo-accesos">
+                <h2 id="titulo-accesos" class="font-display text-base font-bold text-slate-900 dark:text-white">Accesos rápidos</h2>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Lo que sigue en tu jornada.</p>
+                <div class="mt-4 divide-y divide-slate-200 dark:divide-white/10">
+                    <a href="{{ route('mapa.index') }}" class="group flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-slate-100 dark:hover:bg-white/5">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cy-500 dark:bg-cy-400/10 dark:text-cy-300" aria-hidden="true">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M12 21s-6.5-5.1-6.5-10.5a6.5 6.5 0 1 1 13 0C18.5 15.9 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-semibold text-slate-800 dark:text-slate-100">Mapa en vivo</span>
+                            <span class="block truncate text-xs text-slate-500 dark:text-slate-400">Posición y recorrido de las cuadrillas</span>
+                        </span>
+                        <svg class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+                    </a>
+                    @if ($usuario->puedeGestionar())
+                        <a href="{{ route('importar.index') }}" class="group flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-slate-100 dark:hover:bg-white/5">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cy-500 dark:bg-cy-400/10 dark:text-cy-300" aria-hidden="true">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v10m0 0 4-4m-4 4-4-4"/><path stroke-linecap="round" d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-semibold text-slate-800 dark:text-slate-100">Importar Excel</span>
+                                <span class="block truncate text-xs text-slate-500 dark:text-slate-400">Cargar tickets nuevos desde planilla</span>
+                            </span>
+                            <svg class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+                        </a>
+                    @endif
+                    @if ($usuario->isAuditor())
+                        <a href="{{ route('auditorias.index') }}" class="group flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-slate-100 dark:hover:bg-white/5">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cy-500 dark:bg-cy-400/10 dark:text-cy-300" aria-hidden="true">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.8-3.8"/></svg>
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-semibold text-slate-800 dark:text-slate-100">Auditorías</span>
+                                <span class="block truncate text-xs text-slate-500 dark:text-slate-400">Trabajos resueltos pendientes de revisión</span>
+                            </span>
+                            <svg class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+                        </a>
+                    @endif
+                    <a href="{{ route('perfil.index') }}" class="group flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-slate-100 dark:hover:bg-white/5">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cy-500 dark:bg-cy-400/10 dark:text-cy-300" aria-hidden="true">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path stroke-linecap="round" d="M5 19.5c1.4-2.8 3.9-4.2 7-4.2s5.6 1.4 7 4.2"/></svg>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-semibold text-slate-800 dark:text-slate-100">Mi perfil</span>
+                            <span class="block truncate text-xs text-slate-500 dark:text-slate-400">Datos personales y acceso</span>
+                        </span>
+                        <svg class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+                    </a>
                 </div>
-                <div class="rounded-xl bg-slate-100 dark:bg-white/5 p-4 text-center border border-slate-200 dark:border-white/5">
-                    <div class="text-2xl font-bold text-slate-900 dark:text-white">{{ $infoAdmin['total_supervisores'] }}</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Supervisores</div>
-                </div>
-                <div class="rounded-xl bg-slate-100 dark:bg-white/5 p-4 text-center border border-slate-200 dark:border-white/5">
-                    <div class="text-2xl font-bold text-slate-900 dark:text-white">{{ $infoAdmin['total_tecnicos'] }}</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Técnicos</div>
-                </div>
-                <div class="rounded-xl bg-slate-100 dark:bg-white/5 p-4 text-center border border-slate-200 dark:border-white/5">
-                    <div class="text-2xl font-bold text-slate-900 dark:text-white">{{ $infoAdmin['total_zonas'] }}</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Zonas activas</div>
-                </div>
-                <div class="rounded-xl bg-slate-100 dark:bg-white/5 p-4 text-center border border-slate-200 dark:border-white/5">
-                    <div class="text-2xl font-bold text-slate-900 dark:text-white">{{ $infoAdmin['total_sitios'] }}</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Sitios</div>
-                </div>
-            </div>
-        </div>
-    @endif
+            </section>
+        @endif
+    </div>
 @endsection

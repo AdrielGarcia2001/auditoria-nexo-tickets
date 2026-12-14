@@ -6,48 +6,63 @@
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <a href="{{ route('usuarios.index') }}" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">← Volver a usuarios</a>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">👤 Crear usuario</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white mt-1">Crear usuario</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">El administrador crea la cuenta con una contraseña aleatoria. El usuario la cambia al primer ingreso.</p>
         </div>
     </div>
 
     <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-        <form method="POST" action="{{ route('usuarios.store') }}" class="space-y-5">
+        <form method="POST" action="{{ route('usuarios.store') }}" class="space-y-5"
+              x-data="{
+                role: '',
+                asegurarArea() { if (!['limpieza', 'mantenimiento'].includes(this.$refs.area.value)) this.$refs.area.value = 'limpieza'; },
+                init() {
+                    this.role = this.$refs.role.value;
+                    this.$watch('role', v => { if (v === 'tecnico') this.asegurarArea(); else this.$refs.area.value = ''; });
+                    if (this.role === 'tecnico') this.asegurarArea();
+                }
+              }">
             @csrf
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                     <label for="name" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Nombre y apellido</label>
                     <input id="name" type="text" name="name" required
-                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                     @error('name') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="email" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Email</label>
                     <input id="email" type="email" name="email" required
-                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                     @error('email') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
                 <div class="sm:col-span-2">
                     <label for="role" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Rol</label>
-                    <select id="role" name="role" required class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                    <select id="role" name="role" required x-ref="role" x-model="role" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                         <option value="admin">Administrador</option>
                         <option value="supervisor">Supervisor</option>
                         <option value="tecnico">Técnico</option>
                         <option value="auditor">Auditor</option>
                     </select>
                 </div>
-                <div>
+                <div x-show="role === 'tecnico'" x-cloak
+                     x-transition:enter="transition ease-out duration-200"
+                     x-transition:enter-start="opacity-0 -translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-out duration-150"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 -translate-y-1">
                     <label for="area" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Área (solo técnicos)</label>
-                    <select id="area" name="area" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
-                        <option value="">— sin área —</option>
-                        <option value="mantenimiento">Mantenimiento</option>
+                    <select id="area" name="area" required x-ref="area" :disabled="role !== 'tecnico'" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                         <option value="limpieza">Limpieza</option>
+                        <option value="mantenimiento">Cuadrilla técnica</option>
                     </select>
+                    @error('area') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="telefono" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Teléfono (opcional)</label>
                     <input id="telefono" type="tel" name="telefono"
-                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                 </div>
             </div>
             <div class="mt-6 pt-6 border-t border-slate-200 dark:border-white/10 flex justify-end">
@@ -55,7 +70,7 @@
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                     </svg>
-                    👤 Crear usuario
+                    Crear usuario
                 </button>
             </div>
         </form>

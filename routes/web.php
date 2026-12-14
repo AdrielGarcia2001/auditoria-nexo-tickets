@@ -87,6 +87,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin,supervisor')->group(function () {
         Route::view('/importar', 'importar.index')->name('importar.index');
         Route::get('/sitios', [SitiosController::class, 'index'])->name('sitios.index');
+        Route::get('/sitios/crear', [SitiosController::class, 'crear'])->name('sitios.crear');
+        Route::post('/sitios', [SitiosController::class, 'store'])->name('sitios.store');
         Route::get('/sitios/{sitio}', [SitiosController::class, 'show'])->name('sitios.show');
         Route::post('/sitios/{sitio}/tecnicos', [SitiosController::class, 'asignarTecnicos'])->name('sitios.tecnicos');
         Route::post('/sitios/{sitio}/contrato', [SitiosController::class, 'guardarContrato'])->name('sitios.contrato');

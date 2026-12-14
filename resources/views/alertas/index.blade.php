@@ -5,7 +5,7 @@
 @section('content')
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">⏰ Alertas SLA</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Alertas SLA</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">
                 Tickets por vencer (24h) y vencidos, generados por el scheduler.
             </p>

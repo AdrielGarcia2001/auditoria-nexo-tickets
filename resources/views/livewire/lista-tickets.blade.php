@@ -18,11 +18,11 @@
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div class="sm:col-span-2">
                 <input type="search" wire:model.live.debounce.400ms="busqueda"
-                       placeholder="🔍 Buscar N° de orden, asunto, sitio, calle…"
+                       placeholder="Buscar N° de orden, asunto, sitio, calle…"
                        class="w-full rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 dark:focus:ring-cy-400/40">
             </div>
 
-            <select wire:model.live="filtroEstado" wire:change="actualizar"
+            <select aria-label="Estado" wire:model.live="filtroEstado" wire:change="actualizar"
                     class="rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm">
                 <option value="">Todos los estados</option>
                 <option value="nuevo">Nuevo</option>
@@ -30,7 +30,7 @@
                 <option value="cerrado">Cerrado</option>
             </select>
 
-            <select wire:model.live="filtroPrioridad" wire:change="actualizar"
+            <select aria-label="Prioridad" wire:model.live="filtroPrioridad" wire:change="actualizar"
                     class="rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm">
                 <option value="">Toda prioridad</option>
                 @foreach ($prioridades as $prioridad)
@@ -38,21 +38,21 @@
                 @endforeach
             </select>
 
-            <select wire:model.live="filtroArea" wire:change="actualizar"
+            <select aria-label="Área" wire:model.live="filtroArea" wire:change="actualizar"
                     class="rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm">
                 <option value="">Toda área</option>
-                <option value="mantenimiento">🔧 Mantenimiento</option>
-                <option value="limpieza">🧹 Limpieza</option>
+                <option value="mantenimiento">Mantenimiento</option>
+                <option value="limpieza">Limpieza</option>
             </select>
 
-            <select wire:model.live="filtroSla" wire:change="actualizar"
+            <select aria-label="SLA" wire:model.live="filtroSla" wire:change="actualizar"
                     class="rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm">
                 <option value="">Todo SLA</option>
-                <option value="por_vencer">⏳ Por vencer (24h)</option>
-                <option value="vencido">⚠️ Vencido</option>
+                <option value="por_vencer">Por vencer (24h)</option>
+                <option value="vencido">Vencido</option>
             </select>
 
-            <select wire:model.live="orden" wire:change="actualizar"
+            <select aria-label="Orden" wire:model.live="orden" wire:change="actualizar"
                     class="rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm">
                 <option value="fecha_entrada">Orden: más recientes</option>
                 <option value="sla_vencimiento">Orden: SLA primero</option>
@@ -62,8 +62,9 @@
 
         <div class="mt-3 flex justify-end">
             <a href="{{ route('tickets.exportar', ['busqueda' => $busqueda, 'estado' => $filtroEstado, 'prioridad' => $filtroPrioridad, 'area' => $filtroArea]) }}"
-               class="rounded-lg bg-white dark:bg-night-800 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10">
-                📤 Exportar a Excel (filtros actuales)
+               class="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-night-800 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 active:scale-95 transition">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v10m0 0 4-4m-4 4-4-4"/><path stroke-linecap="round" d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+                Exportar a Excel (filtros actuales)
             </a>
         </div>
     </div>
@@ -93,7 +94,7 @@
                                     <span class="ml-1 rounded bg-purple-100 px-1 text-[10px] text-purple-700 dark:text-purple-300">reabierto</span>
                                 @endif
                                 <div class="text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                                    {{ $ticket->tipo === 'preventivo' ? '🔵 preventivo' : '🟠 correctivo' }}
+                                    <span class="mr-1 inline-block h-2 w-2 rounded-full align-middle {{ $ticket->tipo === 'preventivo' ? 'bg-blue-500' : 'bg-orange-500' }}" aria-hidden="true"></span>{{ $ticket->tipo }}
                                 </div>
                             </td>
                             <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
@@ -115,11 +116,11 @@
                                 @if ($ticket->sla_vencimiento)
                                     @if ($ticket->slaVencido())
                                         <span class="font-semibold text-red-600 dark:text-red-400" title="Vencido el {{ $ticket->sla_vencimiento->format('d/m/Y H:i') }}">
-                                            ⚠ vencido
+                                            <svg class="inline h-3.5 w-3.5 align-[-2px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M12 5.5 4 19h16L12 5.5z"/><path stroke-linecap="round" d="M12 10v3.5m0 3h.01"/></svg> vencido
                                         </span>
                                     @elseif ($ticket->slaPorVencer())
                                         <span class="font-semibold text-amber-600 dark:text-amber-400">
-                                            ⏳ {{ $ticket->sla_vencimiento->diffForHumans() }}
+                                            <svg class="inline h-3.5 w-3.5 align-[-2px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 7.5V12l3 2"/></svg> {{ $ticket->sla_vencimiento->diffForHumans() }}
                                         </span>
                                     @else
                                         <span class="text-slate-500">

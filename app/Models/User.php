@@ -237,6 +237,29 @@ class User extends Authenticatable
             ->all();
     }
 
+    /**
+     * Provincias (codigos) autorizadas para este supervisor.
+     * Fuente unica: config/nexo.php (provincias_operativas). Hoy solo
+     * Formosa (A36); ampliar la lista ahi alcanza para todo el sistema.
+     *
+     * @return array<int, string>
+     */
+    public function provinciasAutorizadas(): array
+    {
+        if (! $this->isSupervisor()) {
+            return [];
+        }
+
+        $codigos = config('nexo.provincias_operativas', []);
+
+        return collect(is_array($codigos) ? $codigos : [])
+            ->map(fn ($codigo) => strtoupper(trim((string) $codigo)))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     /** Zonas activas asignadas a este supervisor. */
     public function zonas(): HasMany
     {

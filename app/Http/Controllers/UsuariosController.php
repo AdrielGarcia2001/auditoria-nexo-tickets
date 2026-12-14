@@ -11,6 +11,7 @@ use App\Services\UsuarioEstadoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -50,9 +51,23 @@ class UsuariosController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', 'in:admin,supervisor,tecnico,auditor'],
-            'area' => ['nullable', 'in:mantenimiento,limpieza'],
+            // El area solo existe para tecnicos: obligatoria en ese rol y
+            // prohibida en cualquier otro (aunque se manipule la peticion).
+            'area' => [
+                Rule::requiredIf(fn () => $request->input('role') === 'tecnico'),
+                Rule::prohibitedIf(fn () => $request->input('role') !== 'tecnico'),
+                'nullable',
+                'in:mantenimiento,limpieza',
+            ],
             'telefono' => ['nullable', 'string', 'max:40'],
+        ], [
+            'area.required' => 'El área es obligatoria para el técnico.',
+            'area.prohibited' => 'El área solo puede asignarse a usuarios con rol Técnico.',
+            'area.in' => 'El área seleccionada no es válida.',
         ]);
+
+        // Segunda barrera: fuera del rol tecnico el area siempre es nula.
+        $areaAsignada = $datos['role'] === 'tecnico' ? ($datos['area'] ?? null) : null;
 
         // Verificar que no exista ya una invitación vigente para este email
         if ($this->invitacionService->existeVigentePorEmail($datos['email'])) {
@@ -69,7 +84,7 @@ class UsuariosController extends Controller
             'email' => $datos['email'],
             'password' => bcrypt($passwordAleatorio),
             'role' => $datos['role'],
-            'area' => $datos['area'] ?? null,
+            'area' => $areaAsignada,
             'telefono' => $datos['telefono'] ?? null,
             'activo' => false,
             'estado_cuenta' => User::ESTADO_PENDIENTE,
@@ -84,7 +99,7 @@ class UsuariosController extends Controller
             'motivo' => 'Creación de cuenta con invitación',
             'detalles' => [
                 'role' => $datos['role'],
-                'area' => $datos['area'] ?? null,
+                'area' => $areaAsignada,
             ],
         ]);
 

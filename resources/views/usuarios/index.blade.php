@@ -5,7 +5,7 @@
 @section('content')
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">👥 Usuarios</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Usuarios</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">El administrador crea cada cuenta con contraseña aleatoria; el usuario la cambia al primer ingreso.</p>
         </div>
         <a href="{{ route('usuarios.crear') }}"

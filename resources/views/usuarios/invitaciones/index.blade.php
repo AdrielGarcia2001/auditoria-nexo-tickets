@@ -5,7 +5,7 @@
 @section('content')
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">📨 Invitaciones</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">📨 Invitaciones</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">Gestione las invitaciones de usuario pendientes, enviadas, usadas, vencidas y revocadas.</p>
         </div>
     </div>

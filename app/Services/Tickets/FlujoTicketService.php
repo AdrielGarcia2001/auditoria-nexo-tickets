@@ -50,6 +50,12 @@ class FlujoTicketService
         $ticket->estado_workflow = Ticket::RESUELTO;
         $ticket->resuelto_por = $user->id;
         $ticket->resuelto_at = now();
+        // Columnas heredadas del Excel: responsables tecnicos (sin el
+        // supervisor/admin que ejecuta la accion) y fecha del evento real.
+        $ticket->lo_resolvio = $tecnicosResolutores !== []
+            ? implode(', ', array_column($tecnicosResolutores, 'nombre'))
+            : null;
+        $ticket->fecha_resolucion = now()->toDateString();
 
         // carpeta por N° de ticket en Google Drive (con comentario/descripcion)
         $urlCarpeta = $this->drive->crearCarpetaTicket($ticket, $comentario);
@@ -183,6 +189,8 @@ class FlujoTicketService
         $ticket->reabierto = true;
         $ticket->resuelto_por = null;
         $ticket->resuelto_at = null;
+        $ticket->lo_resolvio = null;
+        $ticket->fecha_resolucion = null;
 
         if ($convertirACorrectivo && $ticket->tipo === 'preventivo') {
             $ticket->tipo = 'correctivo';

@@ -5,7 +5,7 @@
 @section('content')
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">🗺️ Mapa en vivo</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Mapa en vivo</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">
                 Posición de la cuadrilla técnica en tiempo real (PostGIS + Reverb).
             </p>
@@ -33,13 +33,13 @@
 
     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-4 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">Técnicos en línea</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Técnicos en línea</h2>
             <ul id="lista-tecnicos" class="mt-2 space-y-1 text-sm text-slate-500 dark:text-slate-400">
                 <li class="text-slate-500">Cargando…</li>
             </ul>
         </div>
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-4 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">Km recorridos (hoy)</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Km recorridos (hoy)</h2>
             <div id="km-info" class="mt-2 text-sm text-slate-500 dark:text-slate-400">—</div>
         </div>
     </div>

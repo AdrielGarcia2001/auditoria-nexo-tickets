@@ -1,7 +1,7 @@
 <div class="space-y-5">
     {{-- 1) SUBIR ARCHIVO --}}
     <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-        <h2 class="font-semibold text-slate-900 dark:text-white">1. Subí el Excel</h2>
+        <h2 class="font-display font-semibold text-slate-900 dark:text-white">1. Subí el Excel</h2>
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Formato <code class="rounded bg-slate-200 dark:bg-white/10 px-1">.xlsx</code>.
             El mismo archivo <strong class="text-slate-900 dark:text-white">no se puede subir dos veces</strong>. Los tickets nuevos se insertan;
@@ -23,7 +23,7 @@
     {{-- 2) ELEGIR HOJAS --}}
     @if ($hojas)
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">2. Elegí las hojas</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">2. Elegí las hojas</h2>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Seleccioná una o más hojas para importar.</p>
             <div class="mt-3 flex flex-wrap gap-2">
                 @foreach ($hojas as $nombre => $cantidadFilas)
@@ -45,7 +45,7 @@
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 class="font-semibold text-slate-900 dark:text-white">3. Revisá los datos</h2>
+                    <h2 class="font-display font-semibold text-slate-900 dark:text-white">3. Revisá los datos</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400">
                         Hoja <strong class="text-slate-900 dark:text-white">{{ $hojasSeleccionadas[0] ?? '—' }}</strong>{{ count($hojasSeleccionadas) > 1 ? ' (y otras '.(count($hojasSeleccionadas)-1).')' : '' }} · {{ number_format($totalFilas, 0, ',', '.') }} filas en el Excel
                         @if ($ignoradas) · {{ $ignoradas }} fila(s) vacías o sin N° de orden ignoradas @endif

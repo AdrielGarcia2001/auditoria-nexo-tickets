@@ -98,9 +98,10 @@ class DocumentacionResolutoresTest extends TestCase
         $this->assertSame(2, TicketHistorial::where('ticket_id', $ticket->id)->where('accion', 'documentacion')->count());
     }
 
-    public function test_supervisor_de_otra_zona_no_puede_marcar_documentacion(): void
+    public function test_supervisor_de_otra_provincia_no_puede_marcar_documentacion(): void
     {
         [$zona, , $ticket] = $this->escenario(Ticket::RESUELTO);
+        $ticket->update(['provincia_codigo' => 'A44', 'provincia_nombre' => 'CORRIENTES']);
         $otra = Zona::create(['nombre' => 'Otra', 'codigo' => 'ZO']);
         $supAjena = $this->supervisorConZona($otra);
 

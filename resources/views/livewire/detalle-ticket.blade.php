@@ -38,25 +38,25 @@
 
         <div class="mt-4 flex flex-wrap gap-2">
             @if ($puedeResolver)
-                <button wire:click="$toggle('mostrarResolver')" class="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 transition-colors active:scale-95">✅ Resolver ticket</button>
+                <button wire:click="$toggle('mostrarResolver')" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg> Resolver ticket</button>
             @endif
             @if ($puedeCerrar)
-                <button wire:click="$toggle('mostrarCerrar')" class="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95">🔒 Cerrar ticket</button>
-                <button wire:click="$toggle('mostrarReabrir')" class="rounded-xl bg-purple-500/10 px-4 py-2 text-sm font-semibold text-purple-600 dark:text-purple-400 border border-purple-500/20 hover:bg-purple-500/20 transition-colors active:scale-95">🔄 Reabrir</button>
+                <button wire:click="$toggle('mostrarCerrar')" class="inline-flex items-center gap-2 rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white hover:bg-cy-700 dark:bg-cy-400 dark:text-night-900 dark:hover:bg-cy-300 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Cerrar ticket</button>
+                <button wire:click="$toggle('mostrarReabrir')" class="inline-flex items-center gap-2 rounded-xl bg-purple-500/10 px-4 py-2 text-sm font-semibold text-purple-700 dark:text-purple-300 border border-purple-500/20 hover:bg-purple-500/20 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10a8 8 0 1 1 2.2 6.2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v-6h6"/></svg> Reabrir</button>
             @endif
             @if ($puedeAsignar)
-                <button wire:click="$toggle('mostrarAsignar')" class="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95">
-                    👷 {{ $ticket->tecnicos->isEmpty() ? 'Asignar técnicos' : 'Reasignar' }}
+                <button wire:click="$toggle('mostrarAsignar')" class="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path stroke-linecap="round" d="M3.5 19c1-2.4 3-3.7 5.5-3.7s4.5 1.3 5.5 3.7"/></svg> {{ $ticket->tecnicos->isEmpty() ? 'Asignar técnicos' : 'Reasignar' }}
                 </button>
             @endif
 
             @if ($usuario->puedeGestionar())
-                <button wire:click="abrirEditar" class="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95">
-                    ✏️ Editar datos
+                <button wire:click="abrirEditar" class="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M12 20h9"/><path stroke-linejoin="round" d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Editar datos
                 </button>
             @endif
             @if ($ticket->drive_folder_url)
-                <a href="{{ $ticket->drive_folder_url }}" target="_blank" rel="noopener" class="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-cyan-600 dark:text-cy-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors active:scale-95">📂 Carpeta en Drive</a>
+                <a href="{{ $ticket->drive_folder_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-cy-500 dark:text-cy-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-cy-700 dark:hover:text-cy-300 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg> Carpeta en Drive</a>
             @endif
         </div>
 
@@ -64,9 +64,9 @@
         @if ($mostrarResolver)
             <div class="mt-3 rounded-xl bg-emerald-500/10 p-4 border border-emerald-500/20">
                 <label class="block text-sm font-medium text-emerald-600 dark:text-emerald-300">Comentario de resolución (opcional, se guarda en Drive)</label>
-                <textarea wire:model="comentarioResolucion" rows="2" class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
+                <textarea wire:model="comentarioResolucion" rows="2" class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
                 <div class="mt-2 flex gap-2">
-                    <button wire:click="resolver" wire:loading.attr="disabled" class="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Confirmar resolución</button>
+                    <button wire:click="resolver" wire:loading.attr="disabled" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Confirmar resolución</button>
                     <button wire:click="$toggle('mostrarResolver')" class="rounded-xl px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Cancelar</button>
                 </div>
             </div>
@@ -75,9 +75,9 @@
         @if ($mostrarCerrar)
             <div class="mt-3 rounded-xl bg-slate-200 dark:bg-white/10 p-4 border border-slate-200 dark:border-white/10">
                 <label class="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Comentario de cierre (opcional)</label>
-                <textarea wire:model="comentarioCierre" rows="2" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
+                <textarea wire:model="comentarioCierre" rows="2" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
                 <div class="mt-2 flex gap-2">
-                    <button wire:click="cerrar" wire:loading.attr="disabled" class="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Confirmar cierre</button>
+                    <button wire:click="cerrar" wire:loading.attr="disabled" class="inline-flex items-center gap-2 rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white hover:bg-cy-700 dark:bg-cy-400 dark:text-night-900 dark:hover:bg-cy-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Confirmar cierre</button>
                     <button wire:click="$toggle('mostrarCerrar')" class="rounded-xl px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Cancelar</button>
                 </div>
             </div>
@@ -89,9 +89,9 @@
                     <input type="checkbox" wire:model="convertirACorrectivo" class="rounded border-purple-500 text-purple-500 focus:ring-purple-500"> Cambiar de preventivo a correctivo al reabrir
                 </label>
                 <label class="mt-2 block text-sm font-medium text-purple-600 dark:text-purple-300">Motivo de reapertura (opcional)</label>
-                <textarea wire:model="motivoReapertura" rows="2" class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
+                <textarea wire:model="motivoReapertura" rows="2" class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
                 <div class="mt-2 flex gap-2">
-                    <button wire:click="reabrir" wire:loading.attr="disabled" class="rounded-xl bg-purple-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 hover:bg-purple-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Confirmar reapertura</button>
+                    <button wire:click="reabrir" wire:loading.attr="disabled" class="rounded-xl bg-purple-700 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Confirmar reapertura</button>
                     <button wire:click="$toggle('mostrarReabrir')" class="rounded-xl px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Cancelar</button>
                 </div>
             </div>
@@ -111,7 +111,7 @@
                     @endforelse
                 </div>
                 <div class="mt-3 flex gap-2">
-                    <button wire:click="guardarAsignacion" wire:loading.attr="disabled" class="rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-cy-500/20 hover:bg-cy-400 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Guardar asignación</button>
+                    <button wire:click="guardarAsignacion" wire:loading.attr="disabled" class="rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white hover:bg-cy-700 dark:bg-cy-400 dark:text-night-900 dark:hover:bg-cy-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Guardar asignación</button>
                     <button wire:click="$toggle('mostrarAsignar')" class="rounded-xl px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Cancelar</button>
                 </div>
             </div>
@@ -122,7 +122,7 @@
         {{-- COLUMNA IZQUIERDA: DATOS DEL EXCEL --}}
         <div class="space-y-4 lg:col-span-2">
             <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                <h2 class="font-semibold text-slate-900 dark:text-white">📄 Datos del Excel</h2>
+                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Datos del Excel</h2>
                 <dl class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     @php
                         $campos = [
@@ -130,20 +130,16 @@
                             'N° ORDEN' => $ticket->numero_orden,
                             'CLASE ORDEN' => $ticket->clase_orden,
                             'FECHA ENTRADA' => $ticket->fecha_entrada?->format('d/m/Y'),
-                            'GRUPO PLANIFICADOR' => $ticket->grupo_planificador,
                             'TEXTO BREVE' => $ticket->texto_breve,
                             'CALLE' => $ticket->calle,
                             'UBICACION' => $ticket->ubicacion,
                             'PROVINCIA' => $ticket->provincia_codigo.' · '.$ticket->provincia_nombre,
                             'INICIO EXTREMA' => $ticket->inicio_extrema?->format('d/m/Y'),
                             'FIN EXTREMA' => $ticket->fin_extrema?->format('d/m/Y'),
-                            'ESTATUS' => $ticket->estatus,
                             'PRIORIDAD' => $ticket->prioridad,
-                            'ESTADO (Excel)' => $ticket->estado,
                             'LO RESOLVIÓ' => $ticket->lo_resolvio,
                             'FECHA DE RESOLUCIÓN' => $ticket->fecha_resolucion?->format('d/m/Y'),
                             'AÑO' => $ticket->anio,
-                            'ÁREA DE EMPRESA' => $ticket->area_empresa,
                             'HOJA / FILA' => ($ticket->origen_hoja ? $ticket->origen_hoja.' · fila '.$ticket->fila_origen : null),
                             'RESOLUCIÓN' => $ticket->comentarios,
                         ];
@@ -159,7 +155,7 @@
 
             @if ($ticket->descripcion)
                 <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                    <h2 class="font-semibold text-slate-900 dark:text-white">📝 Descripción</h2>
+                    <h2 class="font-display font-semibold text-slate-900 dark:text-white">Descripción</h2>
                     <p class="mt-2 max-h-64 overflow-auto whitespace-pre-line text-sm text-slate-500 dark:text-slate-400">{{ $ticket->descripcion }}</p>
                 </div>
             @endif
@@ -171,7 +167,7 @@
         <div class="space-y-4">
             {{-- tecnicos asignados --}}
             <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                <h2 class="font-semibold text-slate-900 dark:text-white">👷 Técnicos</h2>
+                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Técnicos</h2>
                 @if ($ticket->tecnicos->isEmpty())
                     <p class="mt-2 text-sm text-slate-500">Sin asignar.</p>
                 @else
@@ -187,7 +183,7 @@
 
             {{-- documentacion fotografica --}}
             <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                <h2 class="font-semibold text-slate-900 dark:text-white">📷 Documentación fotográfica</h2>
+                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Documentación fotográfica</h2>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     @if ($ticket->esDocumentacionCompleta())
                         <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20">COMPLETA</span>
@@ -212,7 +208,7 @@
             {{-- fotos (tecnicos y admin): camara PWA + galeria multiple, con seleccion previa --}}
             @if ($usuario->isTecnico() || $usuario->isAdmin())
                 <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                    <h2 class="font-semibold text-slate-900 dark:text-white">📷 Fotos</h2>
+                    <h2 class="font-display font-semibold text-slate-900 dark:text-white">Fotos</h2>
                     @if ($ticket->fotos->isNotEmpty())
                         <div class="mt-2 grid grid-cols-3 gap-2">
                             @foreach ($ticket->fotos as $foto)
@@ -235,14 +231,14 @@
                         <div>
                             <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">📸 Tomar fotografía</label>
                             <input type="file" wire:model="fotoCamara" accept="image/*" capture="environment"
-                                   class="block w-full text-xs text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-cy-500 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-cy-400">
-                            <p class="mt-1 text-[11px] text-slate-500">Abre la cámara trasera si tu navegador lo permite; si no, elegí imágenes desde la galería.</p>
+                                   class="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-2 file:rounded-lg file:border-0 file:bg-cy-500 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-cy-400">
+                            <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Abre la cámara trasera si tu navegador lo permite; si no, elegí imágenes desde la galería.</p>
                         </div>
 
                         <div>
                             <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">🖼️ Elegir de galería (varias)</label>
                             <input type="file" wire:model="fotos" multiple accept="image/*"
-                                   class="block w-full text-xs text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-cy-500 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-cy-400">
+                                   class="block w-full text-xs text-slate-500 dark:text-slate-400 file:mr-2 file:rounded-lg file:border-0 file:bg-cy-500 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-cy-400">
                         </div>
                         @error('fotos') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                         @error('fotos.*') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
@@ -305,7 +301,7 @@
             {{-- fotografias (solo lectura para no tecnicos ni admin: supervisor/auditor) --}}
             @if (! $usuario->isTecnico() && ! $usuario->isAdmin() && $ticket->fotos->isNotEmpty())
                 <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                    <h2 class="font-semibold text-slate-900 dark:text-white">📷 Fotos</h2>
+                    <h2 class="font-display font-semibold text-slate-900 dark:text-white">Fotos</h2>
                     <div class="mt-2 grid grid-cols-3 gap-2">
                         @foreach ($ticket->fotos as $foto)
                             <a href="{{ $foto->drive_url ?: route('fotos.archivo', [$foto, 'derivado']) }}" target="_blank" rel="noopener" class="group relative block aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
@@ -320,7 +316,7 @@
             {{-- insumos (gestion) --}}
             @if ($usuario->puedeGestionar())
                 <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                    <h2 class="font-semibold text-slate-900 dark:text-white">🧾 Insumos consumidos</h2>
+                    <h2 class="font-display font-semibold text-slate-900 dark:text-white">Insumos consumidos</h2>
                     @if ($consumibles->isNotEmpty())
                         <ul class="mt-2 space-y-1 text-sm">
                             @foreach ($consumibles as $consumible)
@@ -334,14 +330,14 @@
                         <p class="mt-2 text-sm text-slate-500">Sin insumos registrados.</p>
                     @endif
                     <div class="mt-3 space-y-2 border-t border-slate-200 dark:border-white/10 pt-3">
-                        <select wire:model.live="articuloId" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        <select wire:model.live="articuloId" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                             <option value="">— elegir insumo —</option>
                             @foreach ($articulos as $articulo)
                                 <option value="{{ $articulo->id }}">{{ $articulo->nombre_articulo }} (stock: {{ $articulo->stock_actual }})</option>
                             @endforeach
                         </select>
                         <div class="flex gap-2">
-                            <input type="number" wire:model="cantidad" min="1" value="1" class="w-20 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                            <input type="number" wire:model="cantidad" min="1" value="1" class="w-20 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                             <button wire:click="registrarConsumible" wire:loading.attr="disabled" @disabled(! $articuloId) class="flex-1 rounded-xl bg-cy-500 px-3 py-2 text-sm font-semibold text-white shadow-sm shadow-cy-500/20 hover:bg-cy-400 disabled:cursor-not-allowed disabled:opacity-50 transition-colors active:scale-95">Registrar insumo</button>
                         </div>
                         @error('articuloId') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
@@ -352,10 +348,10 @@
 
             {{-- comentarios del equipo --}}
             <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                <h2 class="font-semibold text-slate-900 dark:text-white">💬 Comentarios del equipo</h2>
+                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Comentarios del equipo</h2>
                 @unless ($usuario->isAuditor())
                     <div class="mt-2 flex gap-2">
-                        <input type="text" wire:model="nuevoComentario" wire:keydown.enter="agregarComentario" placeholder="Escribí un comentario…" class="flex-1 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        <input type="text" wire:model="nuevoComentario" wire:keydown.enter="agregarComentario" placeholder="Escribí un comentario…" class="flex-1 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                         <button wire:click="agregarComentario" class="rounded-xl bg-cy-500 px-3 py-2 text-sm font-semibold text-white shadow-sm shadow-cy-500/20 hover:bg-cy-400 transition-colors active:scale-95">➤</button>
                     </div>
                 @endunless
@@ -376,7 +372,7 @@
 
             {{-- historial --}}
             <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                <h2 class="font-semibold text-slate-900 dark:text-white">🕘 Historial</h2>
+                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Historial</h2>
                 <ul class="mt-2 space-y-2 border-l border-slate-200 dark:border-white/10 pl-3 text-sm">
                     @forelse ($ticket->historial as $evento)
                         <li class="relative">
@@ -399,7 +395,7 @@
             {{-- auditorias de trabajo (inmutables; solo auditor registra) --}}
             @if ($auditoriasTrabajos->isNotEmpty() || $puedeAuditar)
                 <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                    <h2 class="font-semibold text-slate-900 dark:text-white">🔎 Auditorías de trabajos</h2>
+                    <h2 class="font-display font-semibold text-slate-900 dark:text-white">Auditorías de trabajos</h2>
 
                     <ul class="mt-3 space-y-2">
                         @forelse ($auditoriasTrabajos as $auditoria)
@@ -424,7 +420,7 @@
                             @else
                                 <div class="space-y-2">
                                     <label class="block text-sm font-medium text-slate-600 dark:text-slate-300">Resultado</label>
-                                    <select wire:model="auditoriaResultado" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                                    <select wire:model="auditoriaResultado" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                                         @foreach (\App\Models\AuditoriaTrabajo::RESULTADOS_LABELS as $valor => $label)
                                             <option value="{{ $valor }}">{{ $label }}</option>
                                         @endforeach
@@ -432,7 +428,7 @@
                                     @error('auditoriaResultado') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
 
                                     <label class="block text-sm font-medium text-slate-600 dark:text-slate-300">Observaciones</label>
-                                    <textarea wire:model="auditoriaObservaciones" rows="3" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors" placeholder="Qué se verificó y qué se observó (obligatorio salvo Conforme)"></textarea>
+                                    <textarea wire:model="auditoriaObservaciones" rows="3" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors" placeholder="Qué se verificó y qué se observó (obligatorio salvo Conforme)"></textarea>
                                     @error('auditoriaObservaciones') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
 
                                     <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
@@ -459,7 +455,7 @@
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-night-900/60 p-4 backdrop-blur-sm">
             <div class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 shadow-2xl">
                 <div class="flex items-center justify-between border-b border-slate-200 dark:border-white/10 px-6 py-4">
-                    <h2 class="text-lg font-semibold text-slate-900 dark:text-white">✏️ Editar datos del ticket</h2>
+                    <h2 class="text-lg font-display font-semibold text-slate-900 dark:text-white">✏️ Editar datos del ticket</h2>
                     <button wire:click="$set('mostrarEditar', false)" class="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">✕</button>
                 </div>
 
@@ -469,17 +465,17 @@
                     <div class="sm:col-span-2">
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Texto breve</label>
                         <input type="text" wire:model="edit_texto_breve"
-                               class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                               class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                         @error('edit_texto_breve') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                     </div>
                     <div class="sm:col-span-2">
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Descripción</label>
                         <textarea wire:model="edit_descripcion" rows="3"
-                                  class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
+                                  class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
                     </div>
                     <div>
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Ubicación</label>
-                        <input type="text" wire:model="edit_ubicacion" list="sugerencias-ubicacion" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        <input type="text" wire:model="edit_ubicacion" list="sugerencias-ubicacion" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                         <datalist id="sugerencias-ubicacion">
                             @foreach ($sugerenciasUbicacion as $sugerencia)
                                 <option value="{{ $sugerencia }}"></option>
@@ -488,7 +484,7 @@
                     </div>
                     <div>
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Calle</label>
-                        <input type="text" wire:model="edit_calle" list="sugerencias-calle" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        <input type="text" wire:model="edit_calle" list="sugerencias-calle" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                         <datalist id="sugerencias-calle">
                             @foreach ($sugerenciasCalle as $sugerencia)
                                 <option value="{{ $sugerencia }}"></option>
@@ -497,7 +493,7 @@
                     </div>
                     <div>
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Prioridad</label>
-                        <select wire:model="edit_prioridad" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        <select wire:model="edit_prioridad" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                             @foreach (\App\Models\Ticket::PRIORIDAD_HORAS as $p => $h)
                                 <option value="{{ $p }}">{{ $p }}</option>
                             @endforeach
@@ -505,44 +501,9 @@
                         </select>
                         @error('edit_prioridad') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                     </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Estado (Excel)</label>
-                        <select wire:model.live="edit_estado" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
-                            @foreach ($opcionesEstado as $opcion)
-                                <option value="{{ $opcion }}">{{ $opcion }}</option>
-                            @endforeach
-                            <option value="{{ \App\Livewire\DetalleTicket::VALOR_OTRO }}">Otro… (escribir)</option>
-                        </select>
-                        @if ($edit_estado === \App\Livewire\DetalleTicket::VALOR_OTRO)
-                            <input type="text" wire:model="edit_estado_otro" placeholder="Nuevo estado" class="mt-2 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
-                            @error('edit_estado_otro') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-                        @endif
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Estatus</label>
-                        <select wire:model.live="edit_estatus" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
-                            @foreach ($opcionesEstatus as $opcion)
-                                <option value="{{ $opcion }}">{{ $opcion }}</option>
-                            @endforeach
-                            <option value="{{ \App\Livewire\DetalleTicket::VALOR_OTRO }}">Otro… (escribir)</option>
-                        </select>
-                        @if ($edit_estatus === \App\Livewire\DetalleTicket::VALOR_OTRO)
-                            <input type="text" wire:model="edit_estatus_otro" placeholder="Nuevo estatus" class="mt-2 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
-                            @error('edit_estatus_otro') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-                        @endif
-                    </div>
-                    <div>
-                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Lo resolvió</label>
-                        <input type="text" wire:model="edit_lo_resolvio" list="sugerencias-resolvio" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
-                        <datalist id="sugerencias-resolvio">
-                            @foreach ($sugerenciasResolvio as $sugerencia)
-                                <option value="{{ $sugerencia }}"></option>
-                            @endforeach
-                        </datalist>
-                    </div>
                     <div class="sm:col-span-2">
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Resolución (Excel)</label>
-                        <textarea wire:model="edit_comentarios" rows="3" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
+                        <textarea wire:model="edit_comentarios" rows="3" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
                     </div>
                 </div>
                 </div>{{-- /overflow-y-auto --}}

@@ -132,4 +132,45 @@ class WorkflowTest extends TestCase
         $this->assertFalse($tec->puedeGestionar());
         $this->assertFalse($tec->puedeCerrar());
     }
+
+    public function test_resolver_registra_lo_resolvio_y_fecha_resolucion(): void
+    {
+        $sup = $this->supervisor();
+        $admin = $this->admin();
+        $ticket = $this->ticketNuevo();
+        $tecnico = User::factory()->create([
+            'name' => 'Juan Tecnico',
+            'role' => User::ROLE_TECNICO,
+            'area' => User::AREA_MANTENIMIENTO,
+            'activo' => true,
+            'password_cambiado' => true,
+        ]);
+        app(FlujoTicketService::class)->asignar($ticket, [$tecnico->id], $sup);
+
+        app(FlujoTicketService::class)->resolver($ticket->refresh(), $sup);
+
+        $ticket->refresh();
+        // El responsable registrado es el tecnico asignado, no el supervisor.
+        $this->assertSame('Juan Tecnico', $ticket->lo_resolvio);
+        $this->assertSame(now()->toDateString(), $ticket->fecha_resolucion->toDateString());
+        $this->assertSame($sup->id, $ticket->resuelto_por);
+
+        app(FlujoTicketService::class)->reabrir($ticket, $admin);
+
+        $ticket->refresh();
+        $this->assertNull($ticket->lo_resolvio);
+        $this->assertNull($ticket->fecha_resolucion);
+    }
+
+    public function test_resolver_sin_tecnicos_no_estampa_al_supervisor(): void
+    {
+        $sup = $this->supervisor();
+        $ticket = $this->ticketNuevo();
+
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+
+        $ticket->refresh();
+        $this->assertNull($ticket->lo_resolvio);
+        $this->assertSame(now()->toDateString(), $ticket->fecha_resolucion->toDateString());
+    }
 }

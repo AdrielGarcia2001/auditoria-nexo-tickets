@@ -42,7 +42,6 @@ class TicketCrearController extends Controller
             'clase_orden' => ['required', 'string', 'max:20', 'in:FSMA,FSMC'],
             'fecha_entrada' => ['required', 'date'],
             'fecha_modificacion_maestro' => ['nullable', 'date'],
-            'grupo_planificador' => ['nullable', 'string', 'max:100'],
             'texto_breve' => ['required', 'string', 'max:255'],
             'descripcion' => ['nullable', 'string'],
             'calle' => ['nullable', 'string', 'max:255'],
@@ -50,20 +49,18 @@ class TicketCrearController extends Controller
             'sitio_id' => ['nullable', 'exists:sitios,id'],
             'provincia_codigo' => ['required', 'string', 'max:10', 'in:A32,A33,A34,A35,A36,A41,A43,A45,A47,A48'],
             'provincia_nombre' => ['required', 'string', 'max:100'],
-            'anio' => ['nullable', 'integer', 'min:1900', 'max:2100'],
-            'area_empresa' => ['nullable', 'string', 'max:100'],
             'doc_adjunto' => ['nullable', 'string', 'max:255'],
             'inicio_extrema' => ['nullable', 'date'],
             'fin_extrema' => ['nullable', 'date'],
-            'estatus' => ['nullable', 'string', 'max:100'],
             'prioridad' => ['required', 'string', 'max:50', Rule::in(array_keys(Ticket::PRIORIDAD_HORAS))],
-            'estado' => ['nullable', 'string', 'max:100'],
-            'lo_resolvio' => ['nullable', 'string', 'max:255'],
-            'fecha_resolucion' => ['nullable', 'date'],
             'documentacion' => ['nullable', 'string', 'max:500'],
             'comentarios' => ['nullable', 'string'],
             'fotos_texto' => ['nullable', 'string'],
-            'comentarios_extra' => ['nullable', 'string'],
+            // Retirados de la interfaz (columnas historicas conservadas):
+            // grupo_planificador, area_empresa, estatus, estado (Excel),
+            // lo_resolvio, fecha_resolucion, comentarios_extra y anio ya no
+            // se validan ni se aceptan desde este formulario. Lo resolvió y
+            // la fecha de resolución los estampa el flujo al resolver.
         ], [
             'numero_orden.unique' => 'Ya existe un ticket con este N° de orden.',
             'numero_orden.required' => 'El N° de orden es obligatorio.',
@@ -73,10 +70,9 @@ class TicketCrearController extends Controller
 
         Gate::authorize('create', Ticket::class);
 
-        if ($usuario->isSupervisor()) {
-            if (empty($datos['sitio_id'])) {
-                abort(403, 'Debe seleccionar un sitio de su zona autorizada.');
-            }
+        // El sitio es opcional en el formulario: si viene informado, el
+        // supervisor solo puede usar sitios de sus zonas autorizadas.
+        if ($usuario->isSupervisor() && ! empty($datos['sitio_id'])) {
             $sitio = Sitio::findOrFail($datos['sitio_id']);
             if ($sitio->zona_id === null || ! in_array($sitio->zona_id, $usuario->zonaIds(), true)) {
                 abort(403, 'El sitio no pertenece a su zona autorizada.');

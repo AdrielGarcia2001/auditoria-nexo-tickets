@@ -6,7 +6,7 @@
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <a href="{{ route('usuarios.index') }}" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors">← Volver a usuarios</a>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">🗺️ Zonas y técnicos</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white mt-1">Zonas y técnicos</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">Configurá las zonas que gestiona y los técnicos que tiene a disposición <strong class="text-slate-900 dark:text-white">{{ $supervisor->name }}</strong>.</p>
         </div>
     </div>
@@ -21,7 +21,7 @@
         @csrf
 
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">📍 Zonas a su cargo</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Zonas a su cargo</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">El supervisor solo verá sitios y tickets de estas zonas.</p>
             <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 @forelse ($zonas as $zona)
@@ -37,7 +37,7 @@
         </div>
 
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">👷 Técnicos a su disposición</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Técnicos a su disposición</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Solo podrá asignar tickets a estos técnicos.</p>
             <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 @forelse ($todosTecnicos as $tecnico)

@@ -81,6 +81,57 @@ class UsuariosSeguridadTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'nuevo@nexo.com']);
     }
 
+    public function test_tecnico_sin_area_es_rechazado(): void
+    {
+        $admin = $this->user(User::ROLE_ADMIN);
+
+        $this->actingAs($admin)
+            ->post(route('usuarios.store'), [
+                'name' => 'Tecnico Sin Area',
+                'email' => 'sin-area@nexo.test',
+                'role' => User::ROLE_TECNICO,
+            ])
+            ->assertSessionHasErrors('area');
+
+        $this->assertDatabaseMissing('users', ['email' => 'sin-area@nexo.test']);
+    }
+
+    public function test_area_manipulada_en_roles_no_tecnicos_es_rechazada(): void
+    {
+        $admin = $this->user(User::ROLE_ADMIN);
+
+        foreach ([User::ROLE_ADMIN, User::ROLE_SUPERVISOR, User::ROLE_AUDITOR] as $rol) {
+            $email = 'manipulada-'.$rol.'@nexo.test';
+
+            $this->actingAs($admin)
+                ->post(route('usuarios.store'), [
+                    'name' => 'Manipulado',
+                    'email' => $email,
+                    'role' => $rol,
+                    'area' => 'limpieza',
+                ])
+                ->assertSessionHasErrors('area');
+
+            $this->assertDatabaseMissing('users', ['email' => $email]);
+        }
+    }
+
+    public function test_tecnico_con_limpieza_se_crea_con_esa_area(): void
+    {
+        $admin = $this->user(User::ROLE_ADMIN);
+
+        $this->actingAs($admin)
+            ->post(route('usuarios.store'), [
+                'name' => 'Tecnico Limpieza',
+                'email' => 'limpieza@nexo.test',
+                'role' => User::ROLE_TECNICO,
+                'area' => 'limpieza',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('users', ['email' => 'limpieza@nexo.test', 'area' => 'limpieza']);
+    }
+
     public function test_tecnico_no_puede_crear_usuario(): void
     {
         $tecnico = $this->user(User::ROLE_TECNICO);

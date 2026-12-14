@@ -40,7 +40,7 @@ class DashboardController extends Controller
             'por_vencer' => $porVencer,
             'cumplimiento_sla' => $cumplimientoSla,
             'alertas_sin_leer' => AlertaSla::whereNull('leida_at')
-                ->when($usuario->isSupervisor(), fn ($q) => $q->whereHas('ticket.sitio.zona', fn ($z) => $z->whereIn('id', $usuario->zonaIds())))
+                ->when($usuario->isSupervisor(), fn ($q) => $q->whereHas('ticket', fn ($t) => $t->porRol($usuario)))
                 ->when($usuario->isTecnico(), fn ($q) => $q->whereHas('ticket.tecnicos', fn ($t) => $t->whereKey($usuario->id)))
                 ->count(),
         ];

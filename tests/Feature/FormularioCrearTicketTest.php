@@ -46,27 +46,32 @@ class FormularioCrearTicketTest extends TestCase
         ];
     }
 
-    public function test_supervisor_solo_visualiza_sitios_de_sus_zonas(): void
+    public function test_crear_muestra_solo_los_datos_adicionales_permitidos(): void
     {
         $propia = Zona::create(['nombre' => 'Propia', 'codigo' => 'ZP']);
-        $ajena = Zona::create(['nombre' => 'Ajena', 'codigo' => 'ZA']);
         Sitio::create(['nombre' => 'Sitio Propio Unico', 'zona_id' => $propia->id]);
-        Sitio::create(['nombre' => 'Sitio Ajeno Unico', 'zona_id' => $ajena->id]);
-        Sitio::create(['nombre' => 'Sitio Sin Zona Unico']);
-
         $supervisor = $this->supervisorConZona($propia);
 
         $this->actingAs($supervisor)
             ->get(route('tickets.crear'))
             ->assertOk()
-            ->assertViewHas('sitios', function ($sitios) {
-                return $sitios->pluck('nombre')->all() === ['Sitio Propio Unico'];
-            })
-            ->assertSee('Sitio Propio Unico')
-            ->assertDontSee('Sitio Ajeno Unico')
-            ->assertDontSee('Sitio Sin Zona Unico')
-            ->assertDontSee('— sin sitio —')
-            ->assertSee('Sitio de tu zona (obligatorio).');
+            // Permanecen visibles en «Datos adicionales (opcionales)».
+            ->assertSee('MDA')
+            ->assertSee('Calle')
+            ->assertDontSee('for="anio"')
+            ->assertDontSee('Año')
+            ->assertSee('Comentarios (resolución)')
+            // Retirados de la interfaz.
+            ->assertDontSee('Grupo planificador')
+            ->assertDontSee('Estatus')
+            ->assertDontSee('Estado (Excel)')
+            ->assertDontSee('Lo resolvió')
+            ->assertDontSee('Fecha resolución')
+            ->assertDontSee('Área de empresa')
+            ->assertDontSee('Comentarios extra')
+            ->assertDontSee('for="sitio_id"')
+            ->assertDontSee('Sitio Propio Unico')
+            ->assertDontSee('Sitio de tu zona (obligatorio).');
     }
 
     public function test_supervisor_sin_zonas_no_visualiza_ningun_sitio(): void
@@ -83,26 +88,25 @@ class FormularioCrearTicketTest extends TestCase
             ->assertDontSee('Sitio Lejano Unico');
     }
 
-    public function test_administrador_visualiza_todos_y_puede_crear_sin_sitio(): void
+    public function test_administrador_crea_sin_sitio_y_sin_campos_retirados(): void
     {
-        $zona = Zona::create(['nombre' => 'Zona', 'codigo' => 'ZN']);
-        Sitio::create(['nombre' => 'Sitio Admin Uno', 'zona_id' => $zona->id]);
-        Sitio::create(['nombre' => 'Sitio Sin Zona Admin']);
-
         $admin = $this->usuario(User::ROLE_ADMIN);
 
         $this->actingAs($admin)
             ->get(route('tickets.crear'))
             ->assertOk()
-            ->assertSee('Sitio Admin Uno')
-            ->assertSee('Sitio Sin Zona Admin')
-            ->assertSee('— sin sitio —');
+            ->assertDontSee('for="sitio_id"');
 
         $this->actingAs($admin)
             ->post(route('tickets.crear.store'), $this->datosTicket('T-FORM-ADMIN'))
             ->assertRedirect();
 
-        $this->assertDatabaseHas('tickets', ['numero_orden' => 'T-FORM-ADMIN']);
+        $this->assertDatabaseHas('tickets', [
+            'numero_orden' => 'T-FORM-ADMIN',
+            'sitio_id' => null,
+            'lo_resolvio' => null,
+            'fecha_resolucion' => null,
+        ]);
     }
 
     public function test_envio_supervisor_con_sitio_autorizado_funciona(): void
@@ -121,22 +125,28 @@ class FormularioCrearTicketTest extends TestCase
         ]);
     }
 
-    public function test_envio_supervisor_sin_sitio_y_con_sitio_ajeno_siguen_rechazados(): void
+    public function test_envio_supervisor_sin_sitio_crea_y_con_sitio_ajeno_sigue_rechazado(): void
     {
         $propia = Zona::create(['nombre' => 'Propia', 'codigo' => 'ZP']);
         $ajena = Zona::create(['nombre' => 'Ajena', 'codigo' => 'ZA']);
         $sitioAjeno = Sitio::create(['nombre' => 'Sitio Ajeno', 'zona_id' => $ajena->id]);
         $supervisor = $this->supervisorConZona($propia);
 
+        // Sin sitio: permitido, queda null (el campo ya no se muestra).
         $this->actingAs($supervisor)
             ->post(route('tickets.crear.store'), $this->datosTicket('T-FORM-SIN'))
-            ->assertForbidden();
+            ->assertRedirect();
 
+        $this->assertDatabaseHas('tickets', [
+            'numero_orden' => 'T-FORM-SIN',
+            'sitio_id' => null,
+        ]);
+
+        // Con sitio ajeno informado (manipulacion): sigue rechazado.
         $this->actingAs($supervisor)
             ->post(route('tickets.crear.store'), $this->datosTicket('T-FORM-AJENO', $sitioAjeno->id))
             ->assertForbidden();
 
-        $this->assertDatabaseMissing('tickets', ['numero_orden' => 'T-FORM-SIN']);
         $this->assertDatabaseMissing('tickets', ['numero_orden' => 'T-FORM-AJENO']);
     }
 

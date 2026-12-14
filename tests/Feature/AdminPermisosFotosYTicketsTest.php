@@ -59,7 +59,7 @@ class AdminPermisosFotosYTicketsTest extends TestCase
 
     // ==================== CREAR TICKETS ====================
 
-    public function test_admin_puede_acceder_al_formulario_y_ver_todos_los_sitios(): void
+    public function test_admin_puede_acceder_al_formulario_sin_selector_de_sitio(): void
     {
         $zona = Zona::create(['nombre' => 'Zona', 'codigo' => 'ZN']);
         Sitio::create(['nombre' => 'Sitio Con Zona', 'zona_id' => $zona->id]);
@@ -70,9 +70,10 @@ class AdminPermisosFotosYTicketsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('tickets.crear'))
             ->assertOk()
-            ->assertSee('Sitio Con Zona')
-            ->assertSee('Sitio Sin Zona')
-            ->assertSee('— sin sitio —');
+            ->assertDontSee('Sitio Con Zona')
+            ->assertDontSee('Sitio Sin Zona')
+            ->assertDontSee('— sin sitio —')
+            ->assertDontSee('for="sitio_id"');
     }
 
     public function test_admin_puede_crear_ticket_sin_sitio(): void

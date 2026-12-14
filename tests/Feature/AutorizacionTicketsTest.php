@@ -91,14 +91,15 @@ class AutorizacionTicketsTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_supervisor_ve_ticket_de_su_zona_y_no_el_ajeno(): void
+    public function test_supervisor_ve_ticket_de_su_provincia_y_no_el_de_otra(): void
     {
         $propia = Zona::create(['nombre' => 'Propia', 'codigo' => 'ZP']);
         $ajena = Zona::create(['nombre' => 'Ajena', 'codigo' => 'ZA']);
-        $sitioPropio = Sitio::create(['nombre' => 'Sitio propio', 'zona_id' => $propia->id]);
-        $sitioAjeno = Sitio::create(['nombre' => 'Sitio ajeno', 'zona_id' => $ajena->id]);
+        $sitioPropio = Sitio::create(['nombre' => 'Sitio propio', 'zona_id' => $propia->id, 'provincia_codigo' => 'A36', 'provincia_nombre' => 'FORMOSA']);
+        $sitioAjeno = Sitio::create(['nombre' => 'Sitio ajeno', 'zona_id' => $ajena->id, 'provincia_codigo' => 'A44', 'provincia_nombre' => 'CORRIENTES']);
         $ticketPropio = $this->ticket($sitioPropio, 'T-PROPIO');
         $ticketAjeno = $this->ticket($sitioAjeno, 'T-AJENO');
+        $ticketAjeno->update(['provincia_codigo' => 'A44', 'provincia_nombre' => 'CORRIENTES']);
         $supervisor = $this->supervisorConZona($propia);
 
         $this->actingAs($supervisor);

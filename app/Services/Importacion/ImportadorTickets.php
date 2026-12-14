@@ -179,6 +179,12 @@ class ImportadorTickets
      */
     public function aplicarCambios(Ticket $ticket, array $fila, User $usuario, string $hoja): bool
     {
+        // El supervisor solo puede modificar tickets de su provincia autorizada.
+        if ($usuario->isSupervisor()
+            && ! in_array(strtoupper(trim((string) $ticket->provincia_codigo)), $usuario->provinciasAutorizadas(), true)) {
+            throw new \DomainException('Provincia fuera del ámbito autorizado del supervisor.');
+        }
+
         $cambios = [];
         $antes = [];
 
@@ -243,6 +249,12 @@ class ImportadorTickets
         $provinciaCodigo = $this->codigoProvincia($datos['provincia'] ?? null)
             ?? $this->codigoProvincia($datos['area_empresa'] ?? null)
             ?? 'A36';
+
+        // El supervisor solo puede importar filas de su provincia autorizada.
+        if ($usuario->isSupervisor() && ! in_array($provinciaCodigo, $usuario->provinciasAutorizadas(), true)) {
+            throw new \DomainException('Provincia fuera del ámbito autorizado del supervisor.');
+        }
+
         $datos['provincia_codigo'] = $provinciaCodigo;
         $datos['provincia_nombre'] = self::PROVINCIAS[$provinciaCodigo] ?? strtoupper((string) ($datos['provincia'] ?? ''));
         unset($datos['provincia']);

@@ -5,7 +5,7 @@
 @section('content')
     <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900 dark:text-white">🎫 Tickets</h1>
+            <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Tickets</h1>
             <p class="text-sm text-slate-500 dark:text-slate-400">Todos los tickets importados del Excel de Formosa.</p>
         </div>
         <div class="flex gap-2 flex-wrap">

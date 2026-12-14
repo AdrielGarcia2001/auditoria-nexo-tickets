@@ -60,10 +60,12 @@ class GastosAlcanceTest extends TestCase
     {
         $propia = Zona::create(['nombre' => 'Propia', 'codigo' => 'ZP']);
         $ajena = Zona::create(['nombre' => 'Ajena', 'codigo' => 'ZA']);
-        $sitioPropio = Sitio::create(['nombre' => 'Propio', 'zona_id' => $propia->id]);
-        $sitioAjeno = Sitio::create(['nombre' => 'Ajeno', 'zona_id' => $ajena->id]);
+        $sitioPropio = Sitio::create(['nombre' => 'Propio', 'zona_id' => $propia->id, 'provincia_codigo' => 'A36', 'provincia_nombre' => 'FORMOSA']);
+        $sitioAjeno = Sitio::create(['nombre' => 'Ajeno', 'zona_id' => $ajena->id, 'provincia_codigo' => 'A44', 'provincia_nombre' => 'CORRIENTES']);
         $this->consumible($this->ticket($sitioPropio, 'T-GP'), 'GP-1');
-        $this->consumible($this->ticket($sitioAjeno, 'T-GA'), 'GA-1');
+        $ticketAjeno = $this->ticket($sitioAjeno, 'T-GA');
+        $ticketAjeno->update(['provincia_codigo' => 'A44', 'provincia_nombre' => 'CORRIENTES']);
+        $this->consumible($ticketAjeno, 'GA-1');
         $supervisor = $this->user(User::ROLE_SUPERVISOR);
         SupervisorZona::create([
             'supervisor_id' => $supervisor->id,

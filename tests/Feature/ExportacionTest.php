@@ -80,4 +80,86 @@ class ExportacionTest extends TestCase
         $this->assertStringNotContainsString('GOOGLE_', $contenido);
         $this->assertStringNotContainsString('REFRESH_TOKEN', $contenido);
     }
+
+    private function textoDelXlsxDescargado($response): string
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'exp_').'.xlsx';
+        file_put_contents($ruta, $response->streamedContent());
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($ruta));
+        $texto = '';
+        foreach (['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'] as $entrada) {
+            $contenido = $zip->getFromName($entrada);
+            if ($contenido !== false) {
+                $texto .= $contenido;
+            }
+        }
+        $zip->close();
+        @unlink($ruta);
+
+        return $texto;
+    }
+
+    public function test_exportacion_supervisor_solo_formosa_y_admin_todas(): void
+    {
+        $zona = Zona::create(['nombre' => 'ZN', 'codigo' => 'ZN']);
+        $sitio = Sitio::create(['nombre' => 'Sitio', 'zona_id' => $zona->id, 'provincia_codigo' => 'A36', 'provincia_nombre' => 'FORMOSA']);
+        $formosa = $this->ticket($sitio, 'T-EXP-A36');
+        $chaco = $this->ticket($sitio, 'T-EXP-A32');
+        $chaco->update(['provincia_codigo' => 'A32', 'provincia_nombre' => 'CHACO']);
+        $corrientes = $this->ticket($sitio, 'T-EXP-A33');
+        $corrientes->update(['provincia_codigo' => 'A33', 'provincia_nombre' => 'CORRIENTES']);
+
+        // Supervisor: el Excel solo trae Formosa.
+        $textoSupervisor = $this->textoDelXlsxDescargado(
+            $this->actingAs($this->user(User::ROLE_SUPERVISOR))->get(route('tickets.exportar'))->assertOk()
+        );
+        $this->assertStringContainsString('T-EXP-A36', $textoSupervisor);
+        $this->assertStringNotContainsString('T-EXP-A32', $textoSupervisor);
+        $this->assertStringNotContainsString('T-EXP-A33', $textoSupervisor);
+
+        // Administrador: todas las provincias.
+        $textoAdmin = $this->textoDelXlsxDescargado(
+            $this->actingAs($this->user(User::ROLE_ADMIN))->get(route('tickets.exportar'))->assertOk()
+        );
+        $this->assertStringContainsString('T-EXP-A36', $textoAdmin);
+        $this->assertStringContainsString('T-EXP-A32', $textoAdmin);
+        $this->assertStringContainsString('T-EXP-A33', $textoAdmin);
+    }
+
+    public function test_exportacion_conserva_lo_resolvio_y_fecha_resolucion(): void
+    {
+        $zona = Zona::create(['nombre' => 'ZN', 'codigo' => 'ZN']);
+        $sitio = Sitio::create(['nombre' => 'Sitio', 'zona_id' => $zona->id]);
+        $ticket = $this->ticket($sitio, 'T-EXP-RES');
+        $ticket->update([
+            'lo_resolvio' => 'Juan Tecnico',
+            'fecha_resolucion' => '2026-01-15',
+        ]);
+
+        $response = $this->actingAs($this->user(User::ROLE_ADMIN))
+            ->get(route('tickets.exportar'));
+        $response->assertOk();
+
+        $ruta = tempnam(sys_get_temp_dir(), 'exp_').'.xlsx';
+        file_put_contents($ruta, $response->streamedContent());
+
+        // El .xlsx es un ZIP: las cadenas viven en sharedStrings.xml (o en la
+        // hoja si fueran inline). Se lee el contenedor directamente.
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($ruta));
+        $texto = '';
+        foreach (['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'] as $entrada) {
+            $contenidoEntrada = $zip->getFromName($entrada);
+            if ($contenidoEntrada !== false) {
+                $texto .= $contenidoEntrada;
+            }
+        }
+        $zip->close();
+        @unlink($ruta);
+        $this->assertStringContainsString('Lo resolvió', $texto);
+        $this->assertStringContainsString('Fecha resolución', $texto);
+        $this->assertStringContainsString('Juan Tecnico', $texto);
+        $this->assertStringContainsString('2026-01-15', $texto);
+    }
 }

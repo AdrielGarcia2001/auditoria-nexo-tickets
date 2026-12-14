@@ -25,9 +25,10 @@ class TicketPolicy
         }
 
         if ($user->isSupervisor()) {
-            $zonaId = $ticket->sitio?->zona_id;
-
-            return $zonaId !== null && in_array($zonaId, $user->zonaIds(), true);
+            // Criterio territorial por provincia (no por zona del sitio),
+            // sin excepcion por creador/importador: misma regla que scopePorRol.
+            return $ticket->provincia_codigo !== null
+                && in_array(strtoupper(trim((string) $ticket->provincia_codigo)), $user->provinciasAutorizadas(), true);
         }
 
         return false;

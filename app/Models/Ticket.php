@@ -270,8 +270,12 @@ class Ticket extends Model
 
     /**
      * Filtra tickets según el rol del usuario (única fuente de verdad).
-     * Admin: todos | Auditor: todos (Formosa; preparado para provincias a futuro)
-     * Supervisor: sus zonas | Técnico: sus tickets | Otro rol: ninguno (default denegado).
+     * Admin: todos | Auditor: todos (lectura global actual)
+     * Supervisor: solo su(s) provincia(s) autorizada(s) (derivadas de sus
+     * zonas asignadas via sitios), sin excepcion por creador/importador y
+     * sin depender del sitio, la zona, los tecnicos asignados ni otros
+     * campos opcionales.
+     * Técnico: sus tickets asignados | Otro rol: ninguno (default denegado).
      */
     public function scopePorRol(Builder $q, User $user): Builder
     {
@@ -284,7 +288,7 @@ class Ticket extends Model
         }
 
         if ($user->isSupervisor()) {
-            return $q->whereHas('sitio.zona', fn ($z) => $z->whereIn('id', $user->zonaIds()));
+            return $q->whereIn('provincia_codigo', $user->provinciasAutorizadas());
         }
 
         return $q->whereRaw('1 = 0');

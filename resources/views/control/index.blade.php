@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="mb-6">
-        <h1 class="text-2xl font-bold text-slate-900 dark:text-white">🎛️ Panel de control</h1>
+        <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-white">Panel de control</h1>
         <p class="text-sm text-slate-500 dark:text-slate-400">Estado y progreso de los tickets cargados. Solo lectura, para control del administrador.</p>
     </div>
 
@@ -14,7 +14,7 @@
     </div>
 
     <div class="mt-5 rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-        <h2 class="font-semibold text-slate-900 dark:text-white">📊 Estados de los tickets</h2>
+        <h2 class="font-display font-semibold text-slate-900 dark:text-white">Estados de los tickets</h2>
         <div class="mt-4 space-y-3">
             @foreach ($porEstado as $estado => $datos)
                 @php
@@ -36,7 +36,7 @@
 
     <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">🔧 Por tipo de orden</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Por tipo de orden</h2>
             <div class="mt-4 space-y-3">
                 @foreach ($porTipo as $tipo => $datos)
                     <div>
@@ -53,7 +53,7 @@
         </div>
 
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-            <h2 class="font-semibold text-slate-900 dark:text-white">🗺️ Progreso por zona</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Progreso por zona</h2>
             <div class="mt-3 overflow-x-auto">
                 <table class="min-w-full text-sm">
                     <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">
@@ -78,7 +78,7 @@
     </div>
 
     <div class="mt-5 rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-        <h2 class="font-semibold text-slate-900 dark:text-white">👔 Control por supervisor</h2>
+        <h2 class="font-display font-semibold text-slate-900 dark:text-white">👔 Control por supervisor</h2>
         <div class="mt-3 overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="text-xs uppercase text-slate-500 dark:text-slate-400">
@@ -102,7 +102,7 @@
 
     <div class="mt-5 overflow-hidden rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 shadow-lg">
         <div class="border-b border-slate-200 dark:border-white/10 px-5 py-4">
-            <h2 class="font-semibold text-slate-900 dark:text-white">🕘 Últimos tickets cargados</h2>
+            <h2 class="font-display font-semibold text-slate-900 dark:text-white">Últimos tickets cargados</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Estado actual de progreso de cada ticket.</p>
         </div>
         <div class="overflow-x-auto">

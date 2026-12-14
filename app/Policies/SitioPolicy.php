@@ -12,6 +12,12 @@ class SitioPolicy
         return $user->isAdmin() || $user->isSupervisor();
     }
 
+    /** Crear sitios: solo administrador y supervisor (el alcance provincial se valida en el controlador). */
+    public function create(User $user): bool
+    {
+        return $user->isAdmin() || $user->isSupervisor();
+    }
+
     public function view(User $user, Sitio $sitio): bool
     {
         if ($user->isAdmin()) {

@@ -39,10 +39,10 @@
   </g>
   <rect x="150" y="34" width="3" height="122" rx="1.5" fill="#94a3b8"/>
   <text x="178" y="88" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="56" font-weight="800" letter-spacing="-0.5">
-    <tspan fill="#0b2f6b">SIGO</tspan><tspan fill="#0b2f6b">-</tspan><tspan fill="url(#texto)">NEX</tspan>
+    <tspan fill="#0b2f6b">SIGO-</tspan><tspan fill="url(#texto)">NEX</tspan>
   </text>
-  <circle cx="524" cy="72" r="24" fill="none" stroke="url(#texto)" stroke-width="7"/>
-  <path d="M513 72 l8 8 15 -17" fill="none" stroke="#1d4ed8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="466" cy="72" r="24" fill="none" stroke="url(#texto)" stroke-width="7"/>
+  <path d="M455 72 l8 8 15 -17" fill="none" stroke="#1d4ed8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="180" y="124" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="600" letter-spacing="1.6" fill="#334155">SISTEMA INTEGRADO DE GESTIÓN OPERATIVA</text>
   <rect x="180" y="136" width="415" height="3" rx="1.5" fill="url(#linea)"/>
 </svg>
