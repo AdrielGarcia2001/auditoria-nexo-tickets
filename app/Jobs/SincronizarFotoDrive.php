@@ -3,10 +3,13 @@
 namespace App\Jobs;
 
 use App\Models\TicketFoto;
+use App\Models\User;
+use App\Notifications\TicketEventoNotificacion;
 use App\Services\Google\GoogleDriveService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -70,6 +73,24 @@ class SincronizarFotoDrive implements ShouldQueue
                 'ticket_id' => $foto->ticket_id,
                 'contexto_token_user_id' => $contextoToken?->id,
             ]);
+
+            // Avisar a los administradores: es la unica falla de Drive que
+            // necesita accion manual (token/reconexion) y hoy era invisible.
+            $admins = User::where('role', User::ROLE_ADMIN)
+                ->where('activo', true)
+                ->where('id', '!=', $foto->user_id)
+                ->get();
+            if ($admins->isNotEmpty()) {
+                Notification::send($admins, new TicketEventoNotificacion([
+                    'tipo' => 'drive_error',
+                    'ticket_id' => $foto->ticket_id,
+                    'numero_orden' => $foto->ticket->numero_orden,
+                    'resumen' => "No se pudo subir la foto del ticket #{$foto->ticket->numero_orden} a Google Drive (queda local).",
+                    'actor_id' => $foto->user_id,
+                    'actor_nombre' => $foto->user?->name,
+                    'fecha' => now()->toIso8601String(),
+                ]));
+            }
         }
 
         $foto->forceFill([
