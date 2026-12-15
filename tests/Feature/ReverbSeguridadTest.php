@@ -103,7 +103,13 @@ class ReverbSeguridadTest extends TestCase
 
         $this->assertNotEmpty($origenes);
         $this->assertNotContains('*', $origenes);
-        $this->assertContains('http://127.0.0.1:8000', $origenes);
+        // Reverb compara solo el HOST del Origin: esquema/puerto en la entrada
+        // nunca coincide y el WS es rechazado (4009 Origin not allowed).
+        foreach ($origenes as $origen) {
+            $this->assertStringNotContainsString('://', $origen, "allowed_origins debe ser host pelado: {$origen}");
+            $this->assertStringNotContainsString(':', $origen, "allowed_origins sin puerto: {$origen}");
+        }
+        $this->assertContains('127.0.0.1', $origenes);
     }
 
     public function test_no_autenticado_no_puede_suscribirse_a_ningun_canal_mapa(): void

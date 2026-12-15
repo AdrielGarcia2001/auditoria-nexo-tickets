@@ -80,6 +80,9 @@ Route::middleware('auth')->group(function () {
     // ====== mapa en vivo ======
     Route::view('/mapa', 'mapa.index')->name('mapa.index');
     Route::get('/mapa/datos', [\App\Http\Controllers\MapaController::class, 'datos'])->name('mapa.datos');
+    Route::get('/mapa/tickets-disponibles', [\App\Http\Controllers\MapaController::class, 'ticketsDisponibles'])->name('mapa.tickets');
+    Route::post('/mapa/asignar', [\App\Http\Controllers\MapaController::class, 'asignar'])->name('mapa.asignar');
+    Route::post('/mapa/desasignar', [\App\Http\Controllers\MapaController::class, 'desasignar'])->name('mapa.desasignar');
 
     // ====== GPS de la cuadrilla ======
     Route::post('/gps/check-in', [GpsController::class, 'checkIn'])->name('gps.checkin')->middleware('throttle:30,1');

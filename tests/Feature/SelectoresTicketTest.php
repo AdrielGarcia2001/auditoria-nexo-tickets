@@ -254,6 +254,45 @@ class SelectoresTicketTest extends TestCase
             ->assertSee('Editar datos');
     }
 
+    public function test_detalle_preventivo_muestra_documentacion_opcional_y_correctivo_no(): void
+    {
+        $preventivo = Ticket::create([
+            'numero_orden' => 'T-DOC-OPCIONAL',
+            'clase_orden' => 'FSMC',
+            'estado_workflow' => Ticket::RESUELTO,
+            'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas',
+            'texto_breve' => 'Preventivo con doc opcional',
+            'ubicacion' => 'Formosa',
+            'provincia_codigo' => 'A36',
+            'provincia_nombre' => 'FORMOSA',
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get(route('tickets.show', $preventivo))
+            ->assertOk()
+            ->assertSee('Documentación fotográfica')
+            ->assertSee('(opcional)');
+
+        $correctivo = Ticket::create([
+            'numero_orden' => 'T-DOC-OBLIGATORIA',
+            'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::RESUELTO,
+            'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas',
+            'texto_breve' => 'Correctivo con doc obligatoria',
+            'ubicacion' => 'Formosa',
+            'provincia_codigo' => 'A36',
+            'provincia_nombre' => 'FORMOSA',
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get(route('tickets.show', $correctivo))
+            ->assertOk()
+            ->assertSee('Documentación fotográfica')
+            ->assertDontSee('(opcional)');
+    }
+
     public function test_modal_edita_clase_fechas_y_provincia(): void
     {
         $ticket = Ticket::create([

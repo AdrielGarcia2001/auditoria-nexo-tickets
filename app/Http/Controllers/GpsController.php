@@ -123,6 +123,12 @@ class GpsController extends Controller
 
         $ultimas = $query->get();
 
+        // Sin cuentas inhabilitadas: una baja/desactivada/pendiente con GPS viejo no aparece.
+        $idsHabilitados = User::whereIn('id', collect($ultimas)->pluck('user_id'))
+            ->activas()
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $ultimas = $ultimas->filter(fn ($p) => in_array((int) $p->user_id, $idsHabilitados, true))->values();
+
         $usuarios = User::whereIn('id', collect($ultimas)->pluck('user_id'))
             ->get(['id', 'name', 'area', 'role'])
             ->keyBy('id');

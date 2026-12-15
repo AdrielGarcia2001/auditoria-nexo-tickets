@@ -14,6 +14,7 @@ use Illuminate\Queue\SerializesModels;
  *
  * Se publica solo en canales privados por destinatario:
  * - mapa.vivo.admin (administradores)
+ * - mapa.vivo.auditor (auditores, solo lectura del tablero)
  * - mapa.vivo.supervisor.{id} (supervisores asignados al tecnico que reporta)
  * - mapa.vivo.user.{id} (el propio usuario que reporta)
  *
@@ -41,6 +42,7 @@ class NuevaPosicionGps implements ShouldBroadcast
     {
         $canales = [
             new PrivateChannel('mapa.vivo.admin'),
+            new PrivateChannel('mapa.vivo.auditor'),
             new PrivateChannel('mapa.vivo.user.'.$this->userId),
         ];
 

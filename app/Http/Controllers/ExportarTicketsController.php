@@ -20,6 +20,7 @@ class ExportarTicketsController extends Controller
 
         $busqueda = $request->input('busqueda', $request->input('filtroBusqueda', ''));
         $estado = $request->input('estado', $request->input('filtroEstado', ''));
+        $tipo = $request->input('tipo', $request->input('filtroTipo', ''));
         $prioridad = $request->input('prioridad', $request->input('filtroPrioridad', ''));
         $area = $request->input('area', $request->input('filtroArea', ''));
 
@@ -36,6 +37,7 @@ class ExportarTicketsController extends Controller
                 });
             })
             ->when($estado !== '', fn ($q) => $q->where('estado_workflow', $estado))
+            ->when(in_array($tipo, ['correctivo', 'preventivo'], true), fn ($q) => $q->where('tipo', $tipo))
             ->when($prioridad !== '', fn ($q) => $q->where('prioridad', $prioridad))
             ->when($area !== '', fn ($q) => $q->whereRaw(
                 "CASE WHEN origen_hoja = 'LIMP (M01PR012)' OR grupo_planificador = 'M02' THEN 'limpieza' ELSE 'mantenimiento' END = ?",

@@ -30,6 +30,13 @@
                 <option value="cerrado">Cerrado</option>
             </select>
 
+            <select aria-label="Tipo" wire:model.live="filtroTipo" wire:change="actualizar"
+                    class="rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm">
+                <option value="">Todos los tipos</option>
+                <option value="correctivo">Correctivo</option>
+                <option value="preventivo">Preventivo</option>
+            </select>
+
             <select aria-label="Prioridad" wire:model.live="filtroPrioridad" wire:change="actualizar"
                     class="rounded-lg bg-white dark:bg-white/5 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-white/10 px-3 py-2 text-sm">
                 <option value="">Toda prioridad</option>
@@ -61,7 +68,7 @@
         </div>
 
         <div class="mt-3 flex justify-end">
-            <a href="{{ route('tickets.exportar', ['busqueda' => $busqueda, 'estado' => $filtroEstado, 'prioridad' => $filtroPrioridad, 'area' => $filtroArea]) }}"
+            <a href="{{ route('tickets.exportar', ['busqueda' => $busqueda, 'estado' => $filtroEstado, 'tipo' => $filtroTipo, 'prioridad' => $filtroPrioridad, 'area' => $filtroArea]) }}"
                class="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-night-800 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 active:scale-95 transition">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v10m0 0 4-4m-4 4-4-4"/><path stroke-linecap="round" d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
                 Exportar a Excel (filtros actuales)

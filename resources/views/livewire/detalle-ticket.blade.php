@@ -204,7 +204,7 @@
 
             {{-- documentacion fotografica --}}
             <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Documentación fotográfica</h2>
+                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Documentación fotográfica @if ($ticket->tipo === 'preventivo') <span class="text-sm font-medium text-slate-400 dark:text-slate-500">(opcional)</span> @endif</h2>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     @if ($ticket->esDocumentacionCompleta())
                         <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20">COMPLETA</span>
@@ -233,14 +233,15 @@
                     @if ($ticket->fotos->isNotEmpty())
                         <div class="mt-2 grid grid-cols-3 gap-2">
                             @foreach ($ticket->fotos as $foto)
-                                <div>
+                                <div class="relative">
                                     <a href="{{ route('fotos.archivo', [$foto, 'derivado']) }}" target="_blank" rel="noopener" class="group relative block aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
                                         <img src="{{ route('fotos.archivo', [$foto, 'miniatura']) }}" alt="Foto" class="h-full w-full object-cover">
                                     </a>
                                     @can('deletePhoto', $foto)
                                         <button type="button" wire:click="eliminarFoto({{ $foto->id }})" wire:confirm="¿Eliminar esta foto? Se guarda el registro de la eliminación."
-                                                class="mt-1 w-full rounded-lg bg-slate-200 dark:bg-white/10 px-2 py-1 text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-300 transition-colors">
-                                            🗑 Eliminar
+                                                aria-label="Eliminar foto" title="Eliminar foto"
+                                                class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">
+                                            ×
                                         </button>
                                     @endcan
                                 </div>
@@ -263,6 +264,7 @@
                         </div>
                         @error('fotos') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                         @error('fotos.*') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                        @error('fotos.0') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                         @error('fotoCamara') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
 
                         @php
@@ -275,17 +277,19 @@
 
                             <div class="grid grid-cols-3 gap-2">
                                 @foreach ($fotos as $i => $tmp)
-                                    <figure class="space-y-1">
+                                    <figure class="relative space-y-1">
                                         <img src="{{ $tmp->temporaryUrl() }}" alt="Foto seleccionada" class="aspect-square w-full rounded-lg object-cover border border-slate-200 dark:border-white/10">
+                                        <button type="button" wire:click="quitarPendiente('galeria', {{ $i }})" aria-label="Quitar foto seleccionada" title="Quitar foto seleccionada"
+                                                class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">×</button>
                                         <figcaption class="truncate text-[11px] text-slate-500">{{ $tmp->getClientOriginalName() }} ({{ number_format($tmp->getSize() / 1024, 0) }} KB)</figcaption>
-                                        <button type="button" wire:click="quitarPendiente('galeria', {{ $i }})" class="w-full rounded-lg bg-slate-200 dark:bg-white/10 px-2 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/10 hover:bg-white/20 transition-colors">Quitar</button>
                                     </figure>
                                 @endforeach
                                 @if ($fotoCamara)
-                                    <figure class="space-y-1">
+                                    <figure class="relative space-y-1">
                                         <img src="{{ $fotoCamara->temporaryUrl() }}" alt="Foto de cámara" class="aspect-square w-full rounded-lg object-cover border border-slate-200 dark:border-white/10">
+                                        <button type="button" wire:click="quitarPendiente('camara', 0)" aria-label="Quitar foto seleccionada" title="Quitar foto seleccionada"
+                                                class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">×</button>
                                         <figcaption class="truncate text-[11px] text-slate-500">{{ $fotoCamara->getClientOriginalName() }} ({{ number_format($fotoCamara->getSize() / 1024, 0) }} KB)</figcaption>
-                                        <button type="button" wire:click="quitarPendiente('camara', 0)" class="w-full rounded-lg bg-slate-200 dark:bg-white/10 px-2 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/10 hover:bg-white/20 transition-colors">Quitar</button>
                                     </figure>
                                 @endif
                             </div>
@@ -325,9 +329,18 @@
                     <h2 class="font-display font-semibold text-slate-900 dark:text-white">Fotos</h2>
                     <div class="mt-2 grid grid-cols-3 gap-2">
                         @foreach ($ticket->fotos as $foto)
-                            <a href="{{ $foto->drive_url ?: route('fotos.archivo', [$foto, 'derivado']) }}" target="_blank" rel="noopener" class="group relative block aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
-                                <img src="{{ route('fotos.archivo', [$foto, 'miniatura']) }}" alt="Foto" class="h-full w-full object-cover">
-                            </a>
+                            <div class="relative">
+                                <a href="{{ $foto->drive_url ?: route('fotos.archivo', [$foto, 'derivado']) }}" target="_blank" rel="noopener" class="group relative block aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
+                                    <img src="{{ route('fotos.archivo', [$foto, 'miniatura']) }}" alt="Foto" class="h-full w-full object-cover">
+                                </a>
+                                @can('deletePhoto', $foto)
+                                    <button type="button" wire:click="eliminarFoto({{ $foto->id }})" wire:confirm="¿Eliminar esta foto? Se guarda el registro de la eliminación."
+                                            aria-label="Eliminar foto" title="Eliminar foto"
+                                            class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">
+                                        ×
+                                    </button>
+                                @endcan
+                            </div>
                             <p class="col-span-3 -mt-1 text-[11px] text-slate-500">{{ $foto->user?->name }} · {{ ($foto->tomada_at ?? $foto->created_at)?->format('d/m/Y H:i') }}</p>
                         @endforeach
                     </div>

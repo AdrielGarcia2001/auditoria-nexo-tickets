@@ -2,13 +2,16 @@
 
 namespace App\Services\Tickets;
 
+use App\Jobs\SincronizarFotoDrive;
 use App\Models\Ticket;
 use App\Models\TicketComentario;
+use App\Models\TicketFoto;
 use App\Models\TicketHistorial;
 use App\Models\User;
 use App\Services\Google\GoogleDriveService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Transiciones de estado del ticket (unicas fuentes de verdad del workflow):
@@ -57,11 +60,10 @@ class FlujoTicketService
             : null;
         $ticket->fecha_resolucion = now()->toDateString();
 
-        // carpeta por N° de ticket en Google Drive (con comentario/descripcion)
-        $urlCarpeta = $this->drive->crearCarpetaTicket($ticket, $comentario);
-        if ($urlCarpeta) {
-            $ticket->drive_folder_url = $urlCarpeta;
-        }
+        // La carpeta de Drive NO se crea al resolver: las fotos quedan locales
+        // (pendientes) hasta que el supervisor/admin aprueba la documentacion
+        // COMPLETA, momento en que se crea la carpeta y se sincronizan.
+        $urlCarpeta = $ticket->drive_folder_url;
 
         DB::transaction(function () use ($ticket, $user, $comentario, $urlCarpeta, $tecnicosResolutores) {
             $ticket->save();
@@ -105,7 +107,9 @@ class FlujoTicketService
             throw new \LogicException('Solo se puede cerrar un ticket que este Resuelto.');
         }
 
-        if (! $ticket->esDocumentacionCompleta()) {
+        // Documentacion fotografica obligatoria solo en correctivos: en
+        // preventivos las fotos son opcionales y no bloquean el cierre.
+        if ($ticket->tipo !== 'preventivo' && ! $ticket->esDocumentacionCompleta()) {
             throw new \LogicException('La documentación fotográfica está PENDIENTE: el Supervisor debe marcarla COMPLETA antes del cierre.');
         }
 
@@ -150,7 +154,13 @@ class FlujoTicketService
 
         $estadoAnterior = $ticket->documentacion_estado ?? Ticket::DOC_PENDIENTE;
 
-        DB::transaction(function () use ($ticket, $user, $nuevoEstado, $estadoAnterior) {
+        // Token de Drive resuelto ANTES de la transaccion (sin sesion en jobs):
+        // quien aprueba, o el admin con Google conectado como respaldo.
+        $tokenUser = $nuevoEstado === Ticket::DOC_COMPLETA
+            ? $this->drive->usuarioTokenEfectivo($user)
+            : null;
+
+        DB::transaction(function () use ($ticket, $user, $nuevoEstado, $estadoAnterior, $tokenUser) {
             $ticket->documentacion_estado = $nuevoEstado;
             $ticket->documentacion_marcada_por = $user->id;
             $ticket->documentacion_marcada_at = now();
@@ -162,11 +172,55 @@ class FlujoTicketService
                 'accion' => 'documentacion',
                 'desde' => $estadoAnterior,
                 'hasta' => $nuevoEstado,
-                'detalles' => ['documentacion_anterior' => $estadoAnterior],
+                'detalles' => [
+                    'documentacion_anterior' => $estadoAnterior,
+                    'drive_token_user_id' => $tokenUser?->id,
+                ],
             ]);
         });
 
+        if ($nuevoEstado === Ticket::DOC_COMPLETA) {
+            $this->sincronizarFotosPendientes($ticket->refresh(), $tokenUser);
+        }
+
         return $ticket;
+    }
+
+    /**
+     * Al aprobar la documentacion: crea la carpeta del ticket (si falta, con el
+     * token resuelto) y despacha la sincronizacion de cada foto pendiente con
+     * ese mismo usuario como contexto de token. Sin token valido: warning y
+     * las fotos quedan pendientes locales (nunca se pierden ni se marcan error).
+     */
+    private function sincronizarFotosPendientes(Ticket $ticket, ?User $tokenUser): void
+    {
+        $pendientes = TicketFoto::where('ticket_id', $ticket->id)
+            ->whereNull('deleted_at')
+            ->whereNull('drive_url')
+            ->where('drive_estado', 'pendiente')
+            ->pluck('id');
+
+        if (! $tokenUser) {
+            if ($pendientes->isNotEmpty() || ! $ticket->drive_folder_url) {
+                Log::warning('FlujoTicketService: documentación COMPLETA sin token de Drive válido; las fotos quedan pendientes locales hasta reconectar Google.', [
+                    'ticket_id' => $ticket->id,
+                    'fotos_pendientes' => $pendientes->all(),
+                ]);
+            }
+
+            return;
+        }
+
+        if (! $ticket->drive_folder_url) {
+            $urlCarpeta = $this->drive->crearCarpetaTicket($ticket, null, $tokenUser);
+            if ($urlCarpeta) {
+                $ticket->forceFill(['drive_folder_url' => $urlCarpeta])->saveQuietly();
+            }
+        }
+
+        foreach ($pendientes as $fotoId) {
+            SincronizarFotoDrive::dispatch($fotoId, $tokenUser->id);
+        }
     }
 
     // ======================================================================
@@ -268,6 +322,30 @@ class FlujoTicketService
             'desde' => implode(',', $antes) ?: null,
             'hasta' => implode(',', $tecnicoIds) ?: null,
             'detalles' => ['tecnicos' => $tecnicos->pluck('name')->all()],
+        ]);
+
+        return $ticket->refresh();
+    }
+
+    /** Desasigna todos los tecnicos del ticket (sin eliminar el ticket). */
+    public function desasignar(Ticket $ticket, User $user): Ticket
+    {
+        if (! $user->puedeGestionar()) {
+            throw new AuthorizationException('Solo supervisores o administradores pueden desasignar técnicos.');
+        }
+
+        $antes = $ticket->tecnicos()->pluck('users.id')->all();
+        $nombresAntes = $ticket->tecnicos()->pluck('users.name')->all();
+
+        $ticket->tecnicos()->sync([]);
+
+        TicketHistorial::create([
+            'ticket_id' => $ticket->id,
+            'user_id' => $user->id,
+            'accion' => 'desasignado',
+            'desde' => implode(',', $antes) ?: null,
+            'hasta' => null,
+            'detalles' => ['tecnicos' => $nombresAntes],
         ]);
 
         return $ticket->refresh();

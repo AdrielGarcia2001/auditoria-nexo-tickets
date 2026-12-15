@@ -8,23 +8,34 @@ use App\Models\User;
 class TicketFotoPolicy
 {
     /**
-     * Eliminar una foto ya subida: solo el tecnico autor, asignado
-     * actualmente al ticket, con el ticket no cerrado y la documentacion
-     * no marcada COMPLETA (primero el supervisor la devuelve a PENDIENTE).
+     * Eliminar una foto ya subida.
+     * - Admin y supervisor conservan el control: pueden eliminar incluso con
+     *   el ticket cerrado o la documentacion COMPLETA (el supervisor, dentro
+     *   de su alcance territorial via TicketPolicy::view).
+     * - El tecnico autor solo si sigue asignado, el ticket no esta cerrado y
+     *   la documentacion no esta COMPLETA.
+     * Toda eliminacion queda auditada en el historial (foto_eliminada).
      */
     public function deletePhoto(User $user, TicketFoto $foto): bool
     {
+        $ticket = $foto->ticket;
+        if (! $ticket) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
-            $ticket = $foto->ticket;
-            return $ticket && ! $ticket->esCerrado() && ! $ticket->esDocumentacionCompleta();
+            return true;
+        }
+
+        if ($user->isSupervisor()) {
+            return $user->can('view', $ticket);
         }
 
         if (! $user->isTecnico() || (int) $foto->user_id !== (int) $user->id) {
             return false;
         }
 
-        $ticket = $foto->ticket;
-        if (! $ticket || $ticket->esCerrado() || $ticket->esDocumentacionCompleta()) {
+        if ($ticket->esCerrado() || $ticket->esDocumentacionCompleta()) {
             return false;
         }
 

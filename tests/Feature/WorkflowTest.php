@@ -76,6 +76,65 @@ class WorkflowTest extends TestCase
         $this->assertSame($admin->id, $ticket->cerrado_por);
     }
 
+    public function test_preventivo_cierra_sin_documentacion_completa(): void
+    {
+        $admin = $this->admin();
+        $sup = $this->supervisor();
+        $ticket = Ticket::create([
+            'numero_orden' => 'T-PREV-1',
+            'clase_orden' => 'FSMC',
+            'estado_workflow' => Ticket::NUEVO,
+            'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas',
+        ]);
+        $this->assertSame('preventivo', $ticket->tipo);
+
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+
+        // Sin fotos ni documentacion COMPLETA: en preventivo no se exige.
+        app(FlujoTicketService::class)->cerrar($ticket->refresh(), $admin);
+
+        $this->assertSame(Ticket::CERRADO, $ticket->refresh()->estado_workflow);
+    }
+
+    public function test_correctivo_sigue_exigiendo_documentacion_completa_para_cerrar(): void
+    {
+        $admin = $this->admin();
+        $sup = $this->supervisor();
+        $ticket = $this->ticketNuevo(); // FSMA = correctivo
+        $this->assertSame('correctivo', $ticket->tipo);
+
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+
+        $this->expectException(\LogicException::class);
+        app(FlujoTicketService::class)->cerrar($ticket->refresh(), $admin);
+    }
+
+    public function test_correctivo_admin_y_supervisor_resuelven_pero_no_cierran_sin_documentacion(): void
+    {
+        $admin = $this->admin();
+        $sup = $this->supervisor();
+        $ticket = $this->ticketNuevo(); // FSMA = correctivo, sin fotos ni marca
+
+        // Resolver no exige documentacion (vigente para ambos roles).
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+        $this->assertSame(Ticket::RESUELTO, $ticket->refresh()->estado_workflow);
+
+        // Cerrar si la exige: ni el admin puede saltearla en un correctivo.
+        try {
+            app(FlujoTicketService::class)->cerrar($ticket->refresh(), $admin);
+            $this->fail('Se esperaba LogicException por documentacion pendiente.');
+        } catch (\LogicException $e) {
+            $this->assertStringContainsString('PENDIENTE', $e->getMessage());
+        }
+        $this->assertSame(Ticket::RESUELTO, $ticket->refresh()->estado_workflow);
+
+        // Con la marca COMPLETA del supervisor, el admin si puede cerrar.
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_COMPLETA);
+        app(FlujoTicketService::class)->cerrar($ticket->refresh(), $admin);
+        $this->assertSame(Ticket::CERRADO, $ticket->refresh()->estado_workflow);
+    }
+
     public function test_solo_admin_puede_cerrar(): void
     {
         $sup = $this->supervisor();

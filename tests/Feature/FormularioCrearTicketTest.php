@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\ListaTickets;
 use App\Models\Sitio;
 use App\Models\SupervisorZona;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Zona;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class FormularioCrearTicketTest extends TestCase
@@ -219,6 +221,34 @@ class FormularioCrearTicketTest extends TestCase
             ->post(route('tickets.crear.store'), $datos)
             ->assertSessionHasErrors('fin_extrema');
         $this->assertDatabaseMissing('tickets', ['numero_orden' => 'T-FORM-BAD2']);
+    }
+
+    public function test_filtro_por_tipo_en_listado_correctivo_y_preventivo(): void
+    {
+        $admin = $this->usuario(User::ROLE_ADMIN);
+        Ticket::create([
+            'numero_orden' => 'T-TIPO-CORR', 'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'texto_breve' => 'Correctivo buscable',
+        ]);
+        Ticket::create([
+            'numero_orden' => 'T-TIPO-PREV', 'clase_orden' => 'FSMC',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'texto_breve' => 'Preventivo buscable',
+        ]);
+
+        $componente = Livewire::actingAs($admin)->test(ListaTickets::class);
+
+        $componente->assertSee('Correctivo')
+            ->assertSee('Preventivo');
+
+        $componente->set('filtroTipo', 'preventivo')
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->contains('numero_orden', 'T-TIPO-PREV')
+                && ! $tickets->contains('numero_orden', 'T-TIPO-CORR'));
+
+        $componente->set('filtroTipo', 'correctivo')
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->contains('numero_orden', 'T-TIPO-CORR')
+                && ! $tickets->contains('numero_orden', 'T-TIPO-PREV'));
     }
 
     public function test_tecnico_y_auditor_no_obtienen_acceso_al_formulario(): void

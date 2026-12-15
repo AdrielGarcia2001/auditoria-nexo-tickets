@@ -13,10 +13,12 @@ use App\Models\TicketHistorial;
 use App\Models\User;
 use App\Jobs\SincronizarFotoDrive;
 use App\Notifications\ObservacionTicketAuditoria;
+use App\Services\Google\GoogleDriveService;
 use App\Services\Tickets\FlujoTicketService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -419,6 +421,37 @@ class DetalleTicket extends Component
     }
 
     /**
+     * Reglas de la subida temporal de Livewire: sin esto, un archivo que supera
+     * el maximo cae en el mensaje generico en ingles ("failed to upload").
+     * El formato se valida despues foto por foto en subirFotos (con mensaje propio).
+     */
+    protected function rules(): array
+    {
+        return [
+            'fotos' => ['nullable', 'array'],
+            'fotos.*' => ['file', 'max:10240'],
+            'fotoCamara' => ['nullable', 'file', 'max:10240'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    protected function validationMessages(): array
+    {
+        return $this->messages();
+    }
+
+    /** Mensajes de validacion de Livewire (su ciclo de subida usa messages()). */
+    protected function messages(): array
+    {
+        return [
+            'fotos.*.max' => 'Cada fotografía puede pesar hasta 10 MB.',
+            'fotoCamara.max' => 'Cada fotografía puede pesar hasta 10 MB.',
+            'fotos.*.file' => 'El archivo no es una imagen válida.',
+            'fotoCamara.file' => 'El archivo no es una imagen válida.',
+        ];
+    }
+
+    /**
      * Sube el lote seleccionado (galeria multiple + camara). Cada foto se
      * procesa en su propia transaccion: un fallo individual no cancela las
      * demas y los archivos de los fallos quedan en la seleccion para reintentar.
@@ -630,9 +663,22 @@ class DetalleTicket extends Component
             throw $e;
         }
 
-        // Sincronizacion con Drive en segundo plano (nunca bloquea la carga local).
+        // Drive recien al aprobar la documentacion: si el ticket YA esta
+        // COMPLETA al subir, se sincroniza en el acto con el token resuelto
+        // (dueno de la carpeta / admin con Google conectado). Si no, la foto
+        // queda pendiente local y no se toca Drive (ni hace falta cuenta).
         try {
-            \App\Jobs\SincronizarFotoDrive::dispatch($foto->id)->afterCommit();
+            if ($ticket->esDocumentacionCompleta()) {
+                $tokenUser = app(GoogleDriveService::class)->usuarioTokenEfectivo(null);
+                if ($tokenUser) {
+                    SincronizarFotoDrive::dispatch($foto->id, $tokenUser->id)->afterCommit();
+                } else {
+                    Log::warning('DetalleTicket: foto subida con documentación COMPLETA pero sin token de Drive válido; queda pendiente local.', [
+                        'foto_id' => $foto->id,
+                        'ticket_id' => $ticket->id,
+                    ]);
+                }
+            }
         } catch (\Throwable $e) {
             report($e);
         }
