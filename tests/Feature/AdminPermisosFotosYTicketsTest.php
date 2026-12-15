@@ -227,7 +227,7 @@ class AdminPermisosFotosYTicketsTest extends TestCase
         $this->assertSame($admin->id, $foto->fresh()->deleted_by);
     }
 
-    public function test_admin_no_puede_eliminar_foto_si_ticket_esta_cerrado(): void
+    public function test_admin_puede_eliminar_foto_si_ticket_esta_cerrado(): void
     {
         $admin = $this->usuario(User::ROLE_ADMIN);
         $ticket = $this->ticketConSitio('T-ELIM-CERRADO');
@@ -250,12 +250,12 @@ class AdminPermisosFotosYTicketsTest extends TestCase
         Livewire::actingAs($admin)
             ->test(DetalleTicket::class, ['ticketId' => $ticket->id])
             ->call('eliminarFoto', $foto->id)
-            ->assertForbidden();
+            ->assertHasNoErrors();
 
-        $this->assertNull($foto->fresh()->deleted_at);
+        $this->assertNotNull($foto->fresh()->deleted_at);
     }
 
-    public function test_admin_no_puede_eliminar_foto_si_documentacion_esta_completa(): void
+    public function test_admin_puede_eliminar_foto_si_documentacion_esta_completa(): void
     {
         $ticket = $this->ticketConSitio('T-ELIM-DOC');
         $tecnico = $this->usuario(User::ROLE_TECNICO);
@@ -278,8 +278,8 @@ class AdminPermisosFotosYTicketsTest extends TestCase
         Livewire::actingAs($admin)
             ->test(DetalleTicket::class, ['ticketId' => $ticket->id])
             ->call('eliminarFoto', $foto->id)
-            ->assertForbidden();
+            ->assertHasNoErrors();
 
-        $this->assertNull($foto->fresh()->deleted_at);
+        $this->assertNotNull($foto->fresh()->deleted_at);
     }
 }

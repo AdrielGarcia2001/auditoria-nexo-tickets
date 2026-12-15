@@ -82,11 +82,13 @@ return [
                     'scheme' => env('REVERB_SCHEME', 'https'),
                     'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
                 ],
-                // Origenes explicitos (sin comodin). En produccion definir
-                // REVERB_ALLOWED_ORIGINS con los dominios reales, separados por comas.
+                // Origenes explicitos (sin comodin). ATENCION: Reverb compara solo el
+                // HOST del Origin (sin esquema ni puerto), por eso van hosts pelados.
+                // En produccion definir REVERB_ALLOWED_ORIGINS con los hosts reales
+                // (ej. sigonexo.sytes.net), separados por comas.
                 'allowed_origins' => array_values(array_filter(array_map(
                     'trim',
-                    explode(',', (string) env('REVERB_ALLOWED_ORIGINS', 'http://127.0.0.1:8000,http://localhost:8000,http://127.0.0.1:5173,http://localhost:5173'))
+                    explode(',', (string) env('REVERB_ALLOWED_ORIGINS', '127.0.0.1,localhost'))
                 ))),
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
                 'activity_timeout' => env('REVERB_APP_ACTIVITY_TIMEOUT', 30),

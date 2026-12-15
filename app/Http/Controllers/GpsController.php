@@ -88,16 +88,23 @@ class GpsController extends Controller
             'ultimo_seen_at' => now(),
         ]);
 
-        event(new NuevaPosicionGps(
-            userId: $usuario->id,
-            nombre: $usuario->name,
-            area: $usuario->area,
-            lat: (float) $datos['lat'],
-            lng: (float) $datos['lng'],
-            ticketId: $datos['ticket_id'] ?? null,
-            tipo: $tipo,
-            registradoAt: $registro->registrado_at?->toIso8601String(),
-        ));
+        // Broadcast sincrono (ShouldBroadcastNow): emite en este mismo request,
+        // sin pasar por la cola. Si Reverb esta caido, el punto YA quedo guardado:
+        // se reporta y se responde ok igual (nunca se pierde la posicion).
+        try {
+            event(new NuevaPosicionGps(
+                userId: $usuario->id,
+                nombre: $usuario->name,
+                area: $usuario->area,
+                lat: (float) $datos['lat'],
+                lng: (float) $datos['lng'],
+                ticketId: $datos['ticket_id'] ?? null,
+                tipo: $tipo,
+                registradoAt: $registro->registrado_at?->toIso8601String(),
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'ok' => true,
@@ -122,6 +129,12 @@ class GpsController extends Controller
         }
 
         $ultimas = $query->get();
+
+        // Sin cuentas inhabilitadas: una baja/desactivada/pendiente con GPS viejo no aparece.
+        $idsHabilitados = User::whereIn('id', collect($ultimas)->pluck('user_id'))
+            ->activas()
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $ultimas = $ultimas->filter(fn ($p) => in_array((int) $p->user_id, $idsHabilitados, true))->values();
 
         $usuarios = User::whereIn('id', collect($ultimas)->pluck('user_id'))
             ->get(['id', 'name', 'area', 'role'])

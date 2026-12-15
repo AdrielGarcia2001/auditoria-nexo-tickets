@@ -14,6 +14,7 @@ class ListaTickets extends Component
 
     public string $busqueda = '';
     public string $filtroEstado = '';
+    public string $filtroTipo = '';
     public string $filtroPrioridad = '';
     public string $filtroArea = '';
     public string $filtroSla = '';
@@ -22,6 +23,7 @@ class ListaTickets extends Component
     protected $queryString = [
         'busqueda' => ['except' => ''],
         'filtroEstado' => ['except' => ''],
+        'filtroTipo' => ['except' => ''],
         'filtroPrioridad' => ['except' => ''],
         'filtroArea' => ['except' => ''],
         'filtroSla' => ['except' => ''],
@@ -34,6 +36,11 @@ class ListaTickets extends Component
     }
 
     public function updatingFiltroEstado(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFiltroTipo(): void
     {
         $this->resetPage();
     }
@@ -65,6 +72,7 @@ class ListaTickets extends Component
                 });
             })
             ->when($this->filtroEstado !== '', fn ($q) => $q->where('estado_workflow', $this->filtroEstado))
+            ->when(in_array($this->filtroTipo, ['correctivo', 'preventivo'], true), fn ($q) => $q->where('tipo', $this->filtroTipo))
             ->when($this->filtroPrioridad !== '', fn ($q) => $q->where('prioridad', $this->filtroPrioridad))
             ->when($this->filtroArea !== '', fn ($q) => $q->whereRaw(
                 "CASE WHEN origen_hoja = 'LIMP (M01PR012)' OR grupo_planificador = 'M02' THEN 'limpieza' ELSE 'mantenimiento' END = ?",

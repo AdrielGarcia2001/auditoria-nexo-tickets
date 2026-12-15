@@ -5,7 +5,7 @@ namespace App\Events;
 use App\Models\SupervisorTecnico;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -14,13 +14,14 @@ use Illuminate\Queue\SerializesModels;
  *
  * Se publica solo en canales privados por destinatario:
  * - mapa.vivo.admin (administradores)
+ * - mapa.vivo.auditor (auditores, solo lectura del tablero)
  * - mapa.vivo.supervisor.{id} (supervisores asignados al tecnico que reporta)
  * - mapa.vivo.user.{id} (el propio usuario que reporta)
  *
  * Asi un supervisor o tecnico nunca recibe posiciones fuera de su ambito,
  * del mismo modo que el endpoint HTTP /gps/posiciones ya filtra por rol.
  */
-class NuevaPosicionGps implements ShouldBroadcast
+class NuevaPosicionGps implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -41,6 +42,7 @@ class NuevaPosicionGps implements ShouldBroadcast
     {
         $canales = [
             new PrivateChannel('mapa.vivo.admin'),
+            new PrivateChannel('mapa.vivo.auditor'),
             new PrivateChannel('mapa.vivo.user.'.$this->userId),
         ];
 

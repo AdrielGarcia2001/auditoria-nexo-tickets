@@ -263,6 +263,29 @@ class Ticket extends Model
             && ! $this->esCerrado();
     }
 
+    /**
+     * SLA incumplido (no se cumplio): sigue abierto y vencio, o se resolvio/
+     * cerro despues del vencimiento. Los sin-SLA (null) nunca incumplen.
+     */
+    public function slaIncumplido(): bool
+    {
+        if ($this->sla_vencimiento === null) {
+            return false;
+        }
+
+        if ($this->estado_workflow === self::CERRADO) {
+            $cuando = $this->cerrado_at ?? $this->resuelto_at;
+
+            return $cuando !== null && $cuando->gt($this->sla_vencimiento);
+        }
+
+        if ($this->resuelto_at !== null) {
+            return $this->resuelto_at->gt($this->sla_vencimiento);
+        }
+
+        return $this->sla_vencimiento->isPast();
+    }
+
     public function slaPorVencer(): bool
     {
         return $this->sla_vencimiento !== null

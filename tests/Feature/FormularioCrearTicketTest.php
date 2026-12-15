@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\ListaTickets;
 use App\Models\Sitio;
 use App\Models\SupervisorZona;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Zona;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class FormularioCrearTicketTest extends TestCase
@@ -39,7 +42,6 @@ class FormularioCrearTicketTest extends TestCase
             'fecha_entrada' => now()->toDateString(),
             'texto_breve' => 'Ticket desde formulario',
             'ubicacion' => 'Sitio de prueba',
-            'provincia_codigo' => 'A36',
             'provincia_nombre' => 'FORMOSA',
             'prioridad' => '24 horas',
             'sitio_id' => $sitioId,
@@ -148,6 +150,105 @@ class FormularioCrearTicketTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseMissing('tickets', ['numero_orden' => 'T-FORM-AJENO']);
+    }
+
+    public function test_crear_muestra_provincia_como_texto_libre_sin_codigos(): void
+    {
+        $admin = $this->usuario(User::ROLE_ADMIN);
+
+        $this->actingAs($admin)
+            ->get(route('tickets.crear'))
+            ->assertOk()
+            ->assertSee('for="provincia_nombre"', false)
+            ->assertDontSee('FORMOSA (A36)')
+            ->assertDontSee('value="A36"');
+    }
+
+    public function test_calle_esta_en_datos_del_ticket_y_no_en_adicionales(): void
+    {
+        $admin = $this->usuario(User::ROLE_ADMIN);
+
+        $respuesta = $this->actingAs($admin)->get(route('tickets.crear'))->assertOk();
+        $html = $respuesta->getContent();
+
+        $posDatos = strpos($html, 'Datos del ticket');
+        $posCalle = strpos($html, 'for="calle"');
+        $posAdicionales = strpos($html, 'Datos adicionales');
+
+        $this->assertNotFalse($posDatos);
+        $this->assertNotFalse($posCalle);
+        $this->assertNotFalse($posAdicionales);
+        $this->assertTrue($posDatos < $posCalle && $posCalle < $posAdicionales, 'Calle debe estar entre Datos del ticket y Datos adicionales.');
+    }
+
+    public function test_crear_guarda_provincia_desde_el_nombre_y_fecha_de_salida(): void
+    {
+        $admin = $this->usuario(User::ROLE_ADMIN);
+        $datos = $this->datosTicket('T-FORM-PROV');
+        $datos['provincia_nombre'] = 'chaco';
+        $datos['calle'] = 'Belgrano 456';
+        $datos['fecha_entrada'] = '2026-04-01';
+        $datos['fin_extrema'] = '2026-04-03';
+
+        $this->actingAs($admin)
+            ->post(route('tickets.crear.store'), $datos)
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('tickets', [
+            'numero_orden' => 'T-FORM-PROV',
+            'provincia_codigo' => 'A32',
+            'provincia_nombre' => 'CHACO',
+            'calle' => 'Belgrano 456',
+        ]);
+        $this->assertSame('2026-04-03', Ticket::where('numero_orden', 'T-FORM-PROV')->firstOrFail()->fin_extrema?->toDateString());
+    }
+
+    public function test_crear_rechaza_provincia_invalida_y_salida_anterior_a_la_entrada(): void
+    {
+        $admin = $this->usuario(User::ROLE_ADMIN);
+
+        $datos = $this->datosTicket('T-FORM-BAD');
+        $datos['provincia_nombre'] = 'NARNIA';
+        $this->actingAs($admin)
+            ->post(route('tickets.crear.store'), $datos)
+            ->assertSessionHasErrors('provincia_nombre');
+        $this->assertDatabaseMissing('tickets', ['numero_orden' => 'T-FORM-BAD']);
+
+        $datos = $this->datosTicket('T-FORM-BAD2');
+        $datos['fecha_entrada'] = '2026-04-10';
+        $datos['fin_extrema'] = '2026-04-01';
+        $this->actingAs($admin)
+            ->post(route('tickets.crear.store'), $datos)
+            ->assertSessionHasErrors('fin_extrema');
+        $this->assertDatabaseMissing('tickets', ['numero_orden' => 'T-FORM-BAD2']);
+    }
+
+    public function test_filtro_por_tipo_en_listado_correctivo_y_preventivo(): void
+    {
+        $admin = $this->usuario(User::ROLE_ADMIN);
+        Ticket::create([
+            'numero_orden' => 'T-TIPO-CORR', 'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'texto_breve' => 'Correctivo buscable',
+        ]);
+        Ticket::create([
+            'numero_orden' => 'T-TIPO-PREV', 'clase_orden' => 'FSMC',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'texto_breve' => 'Preventivo buscable',
+        ]);
+
+        $componente = Livewire::actingAs($admin)->test(ListaTickets::class);
+
+        $componente->assertSee('Correctivo')
+            ->assertSee('Preventivo');
+
+        $componente->set('filtroTipo', 'preventivo')
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->contains('numero_orden', 'T-TIPO-PREV')
+                && ! $tickets->contains('numero_orden', 'T-TIPO-CORR'));
+
+        $componente->set('filtroTipo', 'correctivo')
+            ->assertViewHas('tickets', fn ($tickets) => $tickets->contains('numero_orden', 'T-TIPO-CORR')
+                && ! $tickets->contains('numero_orden', 'T-TIPO-PREV'));
     }
 
     public function test_tecnico_y_auditor_no_obtienen_acceso_al_formulario(): void

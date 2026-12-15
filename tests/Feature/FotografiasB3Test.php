@@ -18,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Mockery;
 use Tests\TestCase;
 
 class FotografiasB3Test extends TestCase
@@ -95,7 +96,9 @@ class FotografiasB3Test extends TestCase
         $this->assertGreaterThan(0, $foto->tamano_bytes);
         $this->assertSame('pendiente', $foto->drive_estado);
         $this->assertDatabaseHas('ticket_historial', ['ticket_id' => $ticket->id, 'accion' => 'foto', 'user_id' => $tecnico->id]);
-        Queue::assertPushed(SincronizarFotoDrive::class);
+        // Nuevo flujo: al subir NO se toca Drive todavia (queda pendiente local).
+        Queue::assertNotPushed(SincronizarFotoDrive::class);
+        $this->assertSame('pendiente', $foto->fresh()->drive_estado);
     }
 
     public function test_tecnico_asignado_sube_varias_fotos_en_el_lote(): void
@@ -444,7 +447,7 @@ class FotografiasB3Test extends TestCase
     {
         [$ticket, , $tecnico] = $this->escenario();
         $foto = $this->subirUna($ticket, $tecnico);
-        Queue::assertPushed(SincronizarFotoDrive::class);
+        Queue::assertNotPushed(SincronizarFotoDrive::class);
 
         $mock = $this->mock(GoogleDriveService::class);
         $mock->shouldReceive('subirFoto')->once()->andReturn('https://drive.test/foto');
@@ -465,5 +468,194 @@ class FotografiasB3Test extends TestCase
 
         (new SincronizarFotoDrive($foto->id))->handle($mockNunca);
         $this->assertSame('eliminacion_pendiente', $foto->fresh()->drive_estado);
+    }
+
+    public function test_supervisor_puede_eliminar_foto_aun_con_documentacion_completa(): void
+    {
+        [$ticket, $sup, $tecnico] = $this->escenario();
+        $ticket->update(['provincia_codigo' => 'A36']);
+        $foto = $this->subirUna($ticket->refresh(), $tecnico);
+
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->fresh(), $sup, Ticket::DOC_COMPLETA);
+
+        Livewire::actingAs($sup)
+            ->test(\App\Livewire\DetalleTicket::class, ['ticketId' => $ticket->id])
+            ->call('eliminarFoto', $foto->id)
+            ->assertHasNoErrors();
+
+        $this->assertNotNull($foto->fresh()->deleted_at);
+        $this->assertDatabaseHas('ticket_historial', [
+            'ticket_id' => $ticket->id, 'accion' => 'foto_eliminada', 'user_id' => $sup->id,
+        ]);
+    }
+
+    public function test_admin_puede_eliminar_foto_con_ticket_cerrado(): void
+    {
+        [$ticket, $sup, $tecnico] = $this->escenario();
+        $ticket->update(['provincia_codigo' => 'A36']);
+        $foto = $this->subirUna($ticket->refresh(), $tecnico);
+
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->fresh(), $sup, Ticket::DOC_COMPLETA);
+        $admin = $this->usuario(User::ROLE_ADMIN);
+        app(FlujoTicketService::class)->cerrar($ticket->fresh(), $admin);
+
+        Livewire::actingAs($admin)
+            ->test(\App\Livewire\DetalleTicket::class, ['ticketId' => $ticket->id])
+            ->call('eliminarFoto', $foto->id)
+            ->assertHasNoErrors();
+
+        $this->assertNotNull($foto->fresh()->deleted_at);
+    }
+
+    public function test_marcar_completa_crea_carpeta_y_despacha_fotos_pendientes_con_token_resuelto(): void
+    {
+        [$ticket, $sup, $tecnico] = $this->escenario();
+        $ticket->update(['provincia_codigo' => 'A36']);
+        $foto = $this->subirUna($ticket->refresh(), $tecnico);
+        Queue::fake(); // recongelar tras el alta: contar solo lo despachado al marcar
+
+        $adminToken = $this->usuario(User::ROLE_ADMIN);
+        $adminToken->forceFill(['google_refresh_token' => 'token-admin-x'])->save();
+
+        $mock = $this->mock(GoogleDriveService::class);
+        $mock->shouldReceive('usuarioTokenEfectivo')->andReturn($adminToken);
+        $mock->shouldReceive('crearCarpetaTicket')->once()
+            ->with(Mockery::type(Ticket::class), Mockery::any(), Mockery::on(fn ($u) => $u && $u->id === $adminToken->id))
+            ->andReturn('https://drive.test/carpeta-flujo');
+
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_COMPLETA);
+
+        $this->assertSame('https://drive.test/carpeta-flujo', $ticket->fresh()->drive_folder_url);
+        Queue::assertPushed(
+            SincronizarFotoDrive::class,
+            fn ($job) => $job->fotoId === $foto->id && $job->tokenUserId === $adminToken->id
+        );
+    }
+
+    public function test_marcar_completa_sin_token_avisa_y_no_despacha(): void
+    {
+        [$ticket, $sup, $tecnico] = $this->escenario();
+        $ticket->update(['provincia_codigo' => 'A36']);
+        $foto = $this->subirUna($ticket->refresh(), $tecnico);
+        Queue::fake();
+
+        $mensajes = [];
+        \Illuminate\Support\Facades\Log::listen(function ($event) use (&$mensajes) {
+            $mensajes[] = ['nivel' => $event->level, 'mensaje' => $event->message];
+        });
+
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_COMPLETA);
+
+        Queue::assertNotPushed(SincronizarFotoDrive::class);
+        $this->assertSame('pendiente', $foto->fresh()->drive_estado);
+        $avisos = array_filter($mensajes, fn ($m) => $m['nivel'] === 'warning' && str_contains($m['mensaje'], 'Drive'));
+        $this->assertNotEmpty($avisos);
+    }
+
+    public function test_subir_foto_con_documentacion_ya_completa_despacha_sincronizacion(): void
+    {
+        [$ticket, $sup, $tecnico] = $this->escenario();
+        $ticket->update(['provincia_codigo' => 'A36', 'drive_folder_url' => 'https://drive.test/carpeta-previa']);
+        $adminToken = $this->usuario(User::ROLE_ADMIN);
+        $adminToken->forceFill(['google_refresh_token' => 'token-admin-x'])->save();
+
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_COMPLETA);
+        Queue::fake();
+
+        $foto = $this->subirUna($ticket->refresh(), $tecnico);
+
+        Queue::assertPushed(
+            SincronizarFotoDrive::class,
+            fn ($job) => $job->fotoId === $foto->id && $job->tokenUserId === $adminToken->id
+        );
+    }
+
+    public function test_nombre_carpeta_area_divide_mantenimiento_y_limpieza(): void
+    {
+        $servicio = app(GoogleDriveService::class);
+
+        $mantenimiento = Ticket::create([
+            'numero_orden' => 'T-AREA-MANT', 'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'origen_hoja' => 'MANT (M01PR004)',
+        ]);
+        $limpieza = Ticket::create([
+            'numero_orden' => 'T-AREA-LIMP', 'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'origen_hoja' => 'LIMP (M01PR012)',
+        ]);
+
+        $this->assertSame('MANTENIMIENTO', $servicio->nombreCarpetaArea($mantenimiento));
+        $this->assertSame('LIMPIEZA', $servicio->nombreCarpetaArea($limpieza));
+    }
+
+    public function test_servicio_resuelve_token_del_contexto_sin_sesion(): void
+    {
+        $admin = $this->usuario(User::ROLE_ADMIN);
+        $admin->forceFill(['google_refresh_token' => 'token-secreto-x'])->save();
+
+        $this->assertNull(auth()->user());
+        $this->assertSame('token-secreto-x', app(GoogleDriveService::class)->refreshTokenEfectivo($admin));
+    }
+
+    public function test_job_sincroniza_con_token_del_resolutor_sin_sesion(): void
+    {
+        [$ticket, , $tecnico] = $this->escenario();
+        $adminToken = $this->usuario(User::ROLE_ADMIN);
+        $adminToken->forceFill(['google_refresh_token' => 'token-admin-x'])->save();
+        $ticket->forceFill(['resuelto_por' => $adminToken->id])->save();
+
+        $foto = $this->subirUna($ticket->fresh(), $tecnico);
+
+        $mock = $this->mock(GoogleDriveService::class);
+        $mock->shouldReceive('subirFoto')->once()
+            ->with(
+                Mockery::type(Ticket::class),
+                Mockery::any(),
+                Mockery::any(),
+                'foto',
+                Mockery::on(fn ($u) => $u && $u->id === $adminToken->id)
+            )
+            ->andReturn('https://drive.test/foto-token');
+
+        auth()->logout();
+        (new \App\Jobs\SincronizarFotoDrive($foto->id))->handle($mock);
+
+        $this->assertSame('https://drive.test/foto-token', $foto->fresh()->drive_url);
+        $this->assertSame('sincronizado', $foto->fresh()->drive_estado);
+    }
+
+    public function test_job_registra_warning_cuando_no_hay_token_configurado(): void
+    {
+        [$ticket, , $tecnico] = $this->escenario();
+        $foto = $this->subirUna($ticket, $tecnico);
+
+        $mensajes = [];
+        \Illuminate\Support\Facades\Log::listen(function ($event) use (&$mensajes) {
+            $mensajes[] = ['nivel' => $event->level, 'mensaje' => $event->message];
+        });
+
+        auth()->logout();
+        (new \App\Jobs\SincronizarFotoDrive($foto->id))->handle(app(GoogleDriveService::class));
+
+        $this->assertSame('error', $foto->fresh()->drive_estado);
+        $avisos = array_filter($mensajes, fn ($m) => $m['nivel'] === 'warning' && str_contains($m['mensaje'], 'Drive'));
+        $this->assertNotEmpty($avisos, 'Debe quedar un warning en el log cuando falta el token de Drive.');
+    }
+
+    public function test_preview_seleccionada_muestra_tacho_y_error_de_tamano_en_castellano(): void
+    {
+        [$ticket, , $tecnico] = $this->escenario();
+
+        $componente = Livewire::actingAs($tecnico)
+            ->test(\App\Livewire\DetalleTicket::class, ['ticketId' => $ticket->id])
+            ->set('fotos', [$this->imagen('preview.jpg')])
+            ->assertSee('Quitar foto seleccionada');
+
+        // Una foto de 20 MB supera el maximo de 10 MB por archivo: el error de
+        // subida de Livewire debe salir en castellano, no el generico en ingles.
+        $grande = UploadedFile::fake()->image('grande.jpg', 100, 80)->size(20480);
+        $componente->set('fotos', [$grande])
+            ->assertHasErrors(['fotos.0' => 'El archivo supera el máximo de 10 MB.']);
     }
 }

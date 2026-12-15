@@ -106,7 +106,9 @@ class TicketPolicy
 
     public function reopen(User $user, Ticket $ticket): bool
     {
-        return $user->isAdmin();
+        // Admin siempre; supervisor solo dentro de su provincia operativa
+        // (gestionar delega en view, que ya aplica el alcance provincial).
+        return $this->gestionar($user, $ticket);
     }
 
     public function export(User $user): bool

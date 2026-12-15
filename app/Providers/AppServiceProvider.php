@@ -21,6 +21,7 @@ use App\Policies\TicketFotoPolicy;
 use App\Policies\TicketPolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -51,5 +52,15 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('backup', function (User $user) {
             return $user->isAdmin();
         });
+
+        // Mensaje claro en castellano para el tope de subida de archivos
+        // (la validacion de subida temporal de Livewire no acepta mensajes
+        // por componente: usa las lineas de lang de la aplicacion).
+        Lang::addLines([
+            'validation.max.file' => 'El archivo supera el máximo de 10 MB.',
+        ], app()->getLocale());
+        Lang::addLines([
+            'validation.max.file' => 'El archivo supera el máximo de 10 MB.',
+        ], 'en');
     }
 }

@@ -18,10 +18,14 @@
                 @include('partials.badge-estado', ['estado' => $ticket->estado_workflow])
                 <span class="rounded-full px-2 py-0.5 font-semibold ring-1 {{ $ticket->tipo === 'preventivo' ? 'bg-cy-500/10 text-cyan-600 dark:text-cy-400 ring-cy-500/20' : 'bg-orange-500/10 text-orange-600 dark:text-orange-400 ring-orange-500/20' }}">{{ $ticket->tipo }}</span>
                 @include('partials.badge-prioridad', ['prioridad' => $ticket->prioridad])
-                @if ($ticket->sla_vencimiento)
+                @if ($ticket->slaIncumplido())
+                    <span class="rounded-full px-2 py-0.5 font-semibold ring-1 bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20" title="Vencía el {{ $ticket->sla_vencimiento->format('d/m/Y H:i') }}">
+                        SLA vencido (no se cumplió)
+                    </span>
+                @elseif ($ticket->sla_vencimiento)
                     <span class="rounded-full px-2 py-0.5 font-semibold ring-1
-                        {{ $ticket->slaVencido() ? 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20' : ($ticket->slaPorVencer() ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20' : 'bg-slate-700/10 text-slate-500 dark:text-slate-400 ring-slate-500/20') }}">
-                        SLA {{ $ticket->slaVencido() ? 'vencido' : $ticket->sla_vencimiento->format('d/m/Y H:i') }}
+                        {{ $ticket->slaPorVencer() ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20' : 'bg-slate-700/10 text-slate-500 dark:text-slate-400 ring-slate-500/20' }}">
+                        SLA {{ $ticket->sla_vencimiento->format('d/m/Y H:i') }}
                     </span>
                 @else
                     <span class="rounded-full bg-slate-700/10 px-2 py-0.5 font-semibold text-slate-500 ring-1 ring-slate-500/20">SIN SLA</span>
@@ -42,6 +46,8 @@
             @endif
             @if ($puedeCerrar)
                 <button wire:click="$toggle('mostrarCerrar')" class="inline-flex items-center gap-2 rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white hover:bg-cy-700 dark:bg-cy-400 dark:text-night-900 dark:hover:bg-cy-300 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Cerrar ticket</button>
+            @endif
+            @if ($puedeReabrir)
                 <button wire:click="$toggle('mostrarReabrir')" class="inline-flex items-center gap-2 rounded-xl bg-purple-500/10 px-4 py-2 text-sm font-semibold text-purple-700 dark:text-purple-300 border border-purple-500/20 hover:bg-purple-500/20 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10a8 8 0 1 1 2.2 6.2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v-6h6"/></svg> Reabrir</button>
             @endif
             @if ($puedeAsignar)
@@ -88,8 +94,8 @@
                 <label class="flex items-center gap-2 text-sm font-medium text-purple-600 dark:text-purple-300">
                     <input type="checkbox" wire:model="convertirACorrectivo" class="rounded border-purple-500 text-purple-500 focus:ring-purple-500"> Cambiar de preventivo a correctivo al reabrir
                 </label>
-                <label class="mt-2 block text-sm font-medium text-purple-600 dark:text-purple-300">Motivo de reapertura (opcional)</label>
-                <textarea wire:model="motivoReapertura" rows="2" class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
+                <label class="mt-2 block text-sm font-medium text-purple-600 dark:text-purple-300">Motivo de reapertura (obligatorio)</label>
+                <textarea wire:model="motivoReapertura" rows="2" required class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
                 <div class="mt-2 flex gap-2">
                     <button wire:click="reabrir" wire:loading.attr="disabled" class="rounded-xl bg-purple-700 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Confirmar reapertura</button>
                     <button wire:click="$toggle('mostrarReabrir')" class="rounded-xl px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Cancelar</button>
@@ -125,31 +131,50 @@
                 <h2 class="font-display font-semibold text-slate-900 dark:text-white">Datos del Excel</h2>
                 <dl class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     @php
-                        $campos = [
+                        // Clase en lenguaje claro (FSMA=Correctivo, FSMC=Preventivo segun
+                        // los datos reales); el codigo sigue siendo el valor guardado.
+                        $claseLegible = match ($ticket->clase_orden) {
+                            'FSMA' => 'Correctivo',
+                            'FSMC' => 'Preventivo',
+                            default => $ticket->clase_orden ?: ucfirst((string) ($ticket->tipo ?? '')),
+                        };
+                        $tieneValor = fn ($valor) => $valor !== null && !(is_string($valor) && trim($valor) === '');
+                        $campos = array_filter([
                             'MDA' => $ticket->mda,
                             'N° ORDEN' => $ticket->numero_orden,
-                            'CLASE ORDEN' => $ticket->clase_orden,
+                            'CLASE ORDEN' => $tieneValor($claseLegible) ? $claseLegible : null,
                             'FECHA ENTRADA' => $ticket->fecha_entrada?->format('d/m/Y'),
                             'TEXTO BREVE' => $ticket->texto_breve,
                             'CALLE' => $ticket->calle,
                             'UBICACION' => $ticket->ubicacion,
-                            'PROVINCIA' => $ticket->provincia_codigo.' · '.$ticket->provincia_nombre,
+                            'PROVINCIA' => $ticket->provincia_nombre ?: $ticket->sitio?->provincia_nombre ?: $ticket->provincia_codigo,
                             'INICIO EXTREMA' => $ticket->inicio_extrema?->format('d/m/Y'),
                             'FIN EXTREMA' => $ticket->fin_extrema?->format('d/m/Y'),
                             'PRIORIDAD' => $ticket->prioridad,
-                            'LO RESOLVIÓ' => $ticket->lo_resolvio,
-                            'FECHA DE RESOLUCIÓN' => $ticket->fecha_resolucion?->format('d/m/Y'),
                             'AÑO' => $ticket->anio,
                             'HOJA / FILA' => ($ticket->origen_hoja ? $ticket->origen_hoja.' · fila '.$ticket->fila_origen : null),
+                        ], $tieneValor);
+                        $camposResolucion = array_filter([
+                            'LO RESOLVIÓ' => $ticket->lo_resolvio,
+                            'FECHA DE RESOLUCIÓN' => $ticket->fecha_resolucion?->format('d/m/Y'),
                             'RESOLUCIÓN' => $ticket->comentarios,
-                        ];
+                        ], $tieneValor);
                     @endphp
                     @foreach ($campos as $etiqueta => $valor)
                         <div class="flex gap-2 border-b border-slate-200 dark:border-white/5 py-1">
                             <dt class="w-44 shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $etiqueta }}</dt>
-                            <dd class="min-w-0 flex-1 break-words text-slate-600 dark:text-slate-300">{{ $valor ?? '—' }}</dd>
+                            <dd class="min-w-0 flex-1 break-words text-slate-600 dark:text-slate-300">{{ $valor }}</dd>
                         </div>
                     @endforeach
+                    @if ($camposResolucion !== [])
+                        <h3 class="col-span-full mt-3 text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Resolución</h3>
+                        @foreach ($camposResolucion as $etiqueta => $valor)
+                            <div class="flex gap-2 border-b border-slate-200 dark:border-white/5 py-1">
+                                <dt class="w-44 shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $etiqueta }}</dt>
+                                <dd class="min-w-0 flex-1 break-words text-slate-600 dark:text-slate-300">{{ $valor }}</dd>
+                            </div>
+                        @endforeach
+                    @endif
                 </dl>
             </div>
 
@@ -183,7 +208,7 @@
 
             {{-- documentacion fotografica --}}
             <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
-                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Documentación fotográfica</h2>
+                <h2 class="font-display font-semibold text-slate-900 dark:text-white">Documentación fotográfica @if ($ticket->tipo === 'preventivo') <span class="text-sm font-medium text-slate-400 dark:text-slate-500">(opcional)</span> @endif</h2>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     @if ($ticket->esDocumentacionCompleta())
                         <span class="rounded-full bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20">COMPLETA</span>
@@ -212,14 +237,15 @@
                     @if ($ticket->fotos->isNotEmpty())
                         <div class="mt-2 grid grid-cols-3 gap-2">
                             @foreach ($ticket->fotos as $foto)
-                                <div>
+                                <div class="relative">
                                     <a href="{{ route('fotos.archivo', [$foto, 'derivado']) }}" target="_blank" rel="noopener" class="group relative block aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
                                         <img src="{{ route('fotos.archivo', [$foto, 'miniatura']) }}" alt="Foto" class="h-full w-full object-cover">
                                     </a>
                                     @can('deletePhoto', $foto)
                                         <button type="button" wire:click="eliminarFoto({{ $foto->id }})" wire:confirm="¿Eliminar esta foto? Se guarda el registro de la eliminación."
-                                                class="mt-1 w-full rounded-lg bg-slate-200 dark:bg-white/10 px-2 py-1 text-xs font-semibold text-red-600 dark:text-red-400 border border-red-500/20 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-300 transition-colors">
-                                            🗑 Eliminar
+                                                aria-label="Eliminar foto" title="Eliminar foto"
+                                                class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">
+                                            ×
                                         </button>
                                     @endcan
                                 </div>
@@ -242,6 +268,7 @@
                         </div>
                         @error('fotos') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                         @error('fotos.*') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                        @error('fotos.0') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                         @error('fotoCamara') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
 
                         @php
@@ -254,17 +281,19 @@
 
                             <div class="grid grid-cols-3 gap-2">
                                 @foreach ($fotos as $i => $tmp)
-                                    <figure class="space-y-1">
+                                    <figure class="relative space-y-1">
                                         <img src="{{ $tmp->temporaryUrl() }}" alt="Foto seleccionada" class="aspect-square w-full rounded-lg object-cover border border-slate-200 dark:border-white/10">
+                                        <button type="button" wire:click="quitarPendiente('galeria', {{ $i }})" aria-label="Quitar foto seleccionada" title="Quitar foto seleccionada"
+                                                class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">×</button>
                                         <figcaption class="truncate text-[11px] text-slate-500">{{ $tmp->getClientOriginalName() }} ({{ number_format($tmp->getSize() / 1024, 0) }} KB)</figcaption>
-                                        <button type="button" wire:click="quitarPendiente('galeria', {{ $i }})" class="w-full rounded-lg bg-slate-200 dark:bg-white/10 px-2 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/10 hover:bg-white/20 transition-colors">Quitar</button>
                                     </figure>
                                 @endforeach
                                 @if ($fotoCamara)
-                                    <figure class="space-y-1">
+                                    <figure class="relative space-y-1">
                                         <img src="{{ $fotoCamara->temporaryUrl() }}" alt="Foto de cámara" class="aspect-square w-full rounded-lg object-cover border border-slate-200 dark:border-white/10">
+                                        <button type="button" wire:click="quitarPendiente('camara', 0)" aria-label="Quitar foto seleccionada" title="Quitar foto seleccionada"
+                                                class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">×</button>
                                         <figcaption class="truncate text-[11px] text-slate-500">{{ $fotoCamara->getClientOriginalName() }} ({{ number_format($fotoCamara->getSize() / 1024, 0) }} KB)</figcaption>
-                                        <button type="button" wire:click="quitarPendiente('camara', 0)" class="w-full rounded-lg bg-slate-200 dark:bg-white/10 px-2 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/10 hover:bg-white/20 transition-colors">Quitar</button>
                                     </figure>
                                 @endif
                             </div>
@@ -304,9 +333,18 @@
                     <h2 class="font-display font-semibold text-slate-900 dark:text-white">Fotos</h2>
                     <div class="mt-2 grid grid-cols-3 gap-2">
                         @foreach ($ticket->fotos as $foto)
-                            <a href="{{ $foto->drive_url ?: route('fotos.archivo', [$foto, 'derivado']) }}" target="_blank" rel="noopener" class="group relative block aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
-                                <img src="{{ route('fotos.archivo', [$foto, 'miniatura']) }}" alt="Foto" class="h-full w-full object-cover">
-                            </a>
+                            <div class="relative">
+                                <a href="{{ $foto->drive_url ?: route('fotos.archivo', [$foto, 'derivado']) }}" target="_blank" rel="noopener" class="group relative block aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-white/10">
+                                    <img src="{{ route('fotos.archivo', [$foto, 'miniatura']) }}" alt="Foto" class="h-full w-full object-cover">
+                                </a>
+                                @can('deletePhoto', $foto)
+                                    <button type="button" wire:click="eliminarFoto({{ $foto->id }})" wire:confirm="¿Eliminar esta foto? Se guarda el registro de la eliminación."
+                                            aria-label="Eliminar foto" title="Eliminar foto"
+                                            class="absolute right-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-sm leading-none text-white transition hover:bg-red-600">
+                                        ×
+                                    </button>
+                                @endcan
+                            </div>
                             <p class="col-span-3 -mt-1 text-[11px] text-slate-500">{{ $foto->user?->name }} · {{ ($foto->tomada_at ?? $foto->created_at)?->format('d/m/Y H:i') }}</p>
                         @endforeach
                     </div>
@@ -500,6 +538,38 @@
                             <option value="Programado Mensual">Programado Mensual</option>
                         </select>
                         @error('edit_prioridad') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Clase de orden</label>
+                        <select wire:model="edit_clase_orden" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                            <option value="FSMA">Correctivo</option>
+                            <option value="FSMC">Preventivo</option>
+                        </select>
+                        @error('edit_clase_orden') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Provincia</label>
+                        <select wire:model="edit_provincia_codigo" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                            @foreach (\App\Livewire\DetalleTicket::PROVINCIAS as $codigoProvincia => $nombreProvincia)
+                                <option value="{{ $codigoProvincia }}">{{ $nombreProvincia }}</option>
+                            @endforeach
+                            @if ($ticket->provincia_codigo && !isset(\App\Livewire\DetalleTicket::PROVINCIAS[$ticket->provincia_codigo]))
+                                <option value="{{ $ticket->provincia_codigo }}">{{ $ticket->provincia_nombre ?: $ticket->provincia_codigo }}</option>
+                            @endif
+                        </select>
+                        @error('edit_provincia_codigo') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Fecha de entrada</label>
+                        <input type="date" wire:model="edit_fecha_entrada"
+                               class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        @error('edit_fecha_entrada') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Fecha de salida</label>
+                        <input type="date" wire:model="edit_fin_extrema"
+                               class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        @error('edit_fin_extrema') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                     </div>
                     <div class="sm:col-span-2">
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Resolución (Excel)</label>

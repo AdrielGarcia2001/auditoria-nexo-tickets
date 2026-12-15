@@ -4,8 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\RegistroGps;
 use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Tickets\FlujoTicketService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Datos del tablero de despacho (/mapa): cuadrillas derivadas de los
@@ -28,22 +32,37 @@ class MapaController extends Controller
             'area' => ['nullable', 'in:mantenimiento,limpieza'],
         ]);
 
-        $fecha = $request->input('fecha', now()->toDateString());
+        // Sin clave fecha: hoy. Con fecha vacia (input limpio / boton Todas): todas las giras activas.
+        $fecha = $request->has('fecha') ? $request->input('fecha') : now()->toDateString();
         $areaFiltro = $request->input('area');
 
+        return response()->json($this->construirDatos($usuario, $fecha ? (string) $fecha : null, $areaFiltro));
+    }
+
+    /** @return array{fecha: string|null, area: string|null, cuadrillas: array} */
+    private function construirDatos(User $usuario, ?string $fecha, ?string $areaFiltro): array
+    {
         $tickets = Ticket::porRol($usuario)
             ->with(['sitio', 'tecnicos'])
-            ->where(fn ($q) => $q->whereDate('fecha_entrada', $fecha)->orWhereDate('resuelto_at', $fecha))
+            ->when($fecha !== null,
+                fn ($q) => $q->where(fn ($qq) => $qq->whereDate('fecha_entrada', $fecha)->orWhereDate('resuelto_at', $fecha)),
+                // Modo todas: giras activas de cualquier fecha (no cerrados).
+                fn ($q) => $q->where('estado_workflow', '!=', Ticket::CERRADO))
             ->orderBy('fecha_entrada')
             ->orderBy('numero_orden')
             ->get();
 
         $grupos = [];
         foreach ($tickets as $ticket) {
-            $tecnicos = $ticket->tecnicos->values();
+            // Solo tecnicos habilitados forman cuadrilla en vivo: una baja (o
+            // desactivada/pendiente) asignada historicamente no aparece, aunque
+            // su nombre siga en el historial del ticket.
+            $tecnicos = $ticket->tecnicos->filter(fn ($t) => $t->puedeEntrar())->values();
 
             if ($areaFiltro) {
-                $tecnicos = $tecnicos->filter(fn ($t) => $t->area === $areaFiltro)->values();
+                // Area efectiva: solo 'limpieza' explicita es limpieza; el resto
+                // (mantenimiento o sin area cargada) cuenta como cuadrilla tecnica.
+                $tecnicos = $tecnicos->filter(fn ($t) => ($t->area === User::AREA_LIMPIEZA ? User::AREA_LIMPIEZA : User::AREA_MANTENIMIENTO) === $areaFiltro)->values();
             }
 
             if ($tecnicos->isEmpty()) {
@@ -55,19 +74,28 @@ class MapaController extends Controller
             $grupos[$clave]['tickets'][] = $ticket;
         }
 
-        $desde = \Illuminate\Support\Carbon::parse($fecha)->startOfDay();
-        $hasta = $desde->copy()->endOfDay();
+        $desde = $fecha !== null ? \Illuminate\Support\Carbon::parse($fecha)->startOfDay() : null;
+        $hasta = $desde?->copy()->endOfDay();
 
         $cuadrillas = [];
         foreach ($grupos as $clave => $grupo) {
             $conductor = $grupo['tecnicos'][0];
             $acompanante = $grupo['tecnicos'][1] ?? null;
 
-            $registrosHoy = RegistroGps::query()
+            $consultaRegistros = RegistroGps::query()
                 ->where('user_id', $conductor->id)
-                ->whereBetween('registrado_at', [$desde, $hasta])
-                ->orderBy('registrado_at')
-                ->get();
+                ->orderBy('registrado_at');
+            if ($desde !== null) {
+                $consultaRegistros->whereBetween('registrado_at', [$desde, $hasta]);
+                $registrosHoy = $consultaRegistros->get();
+            } else {
+                // Modo todas: recorrido/estado del ultimo dia con GPS del conductor.
+                $todosLosRegistros = $consultaRegistros->get();
+                $ultimaFecha = $todosLosRegistros->last()?->registrado_at?->toDateString();
+                $registrosHoy = $ultimaFecha !== null
+                    ? $todosLosRegistros->filter(fn ($r) => $r->registrado_at->toDateString() === $ultimaFecha)->values()
+                    : collect();
+            }
 
             $ultimo = $registrosHoy->last();
             $inicio = $registrosHoy->where('tipo', 'check_in')->first()?->registrado_at;
@@ -128,11 +156,154 @@ class MapaController extends Controller
             ];
         }
 
-        return response()->json([
+        return [
             'fecha' => $fecha,
             'area' => $areaFiltro,
             'cuadrillas' => $cuadrillas,
+        ];
+    }
+
+    /**
+     * Tickets elegibles para asignar desde el mapa (no cerrados, del alcance
+     * porRol) + tecnicos habilitados separados por area para el modal.
+     */
+    public function ticketsDisponibles(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+        abort_unless($usuario->isAdmin() || $usuario->isSupervisor(), 403);
+
+        $request->validate([
+            'fecha' => ['nullable', 'date'],
+            'buscar' => ['nullable', 'string', 'max:100'],
         ]);
+
+        $fecha = $request->has('fecha') ? $request->input('fecha') : now()->toDateString();
+        $buscar = trim((string) $request->input('buscar', ''));
+
+        // Con busqueda manda el texto sobre TODAS las fechas y estados: quien
+        // busca un numero concreto (ej. 400000101183, importado/cerrado) debe
+        // encontrarlo. Sin busqueda: abiertos; del dia del filtro si hay fecha
+        // (fecha vacia = todas las fechas, igual que /mapa/datos).
+        $tickets = Ticket::porRol($usuario)
+            ->when($buscar === '', fn ($q) => $q->where('estado_workflow', '!=', Ticket::CERRADO))
+            ->when($buscar === '' && $fecha, fn ($q) => $q
+                ->where(fn ($qq) => $qq->whereDate('fecha_entrada', $fecha)->orWhereDate('resuelto_at', $fecha)))
+            ->when($buscar !== '', fn ($q) => $q->where(fn ($qq) => $qq
+                ->where('numero_orden', 'like', "%{$buscar}%")
+                ->orWhere('mda', 'like', "%{$buscar}%")
+                ->orWhere('calle', 'like', "%{$buscar}%")
+                ->orWhere('texto_breve', 'like', "%{$buscar}%")))
+            ->with('tecnicos:id,name')
+            ->orderBy('numero_orden')
+            ->limit($buscar !== '' ? 50 : 100)
+            ->get()
+            ->map(fn (Ticket $t) => [
+                'id' => $t->id,
+                'numero_orden' => $t->numero_orden,
+                'mda' => $t->mda,
+                'calle' => $t->calle ?? $t->sitio?->calle,
+                'texto_breve' => $t->texto_breve,
+                'estado_workflow' => $t->estado_workflow,
+                'tecnicos_ids' => $t->tecnicos->pluck('id')->all(),
+            ]);
+
+        $tecnicos = $usuario->isSupervisor()
+            ? $usuario->tecnicos()->get(['users.id', 'users.name', 'users.area'])
+            : User::where('role', User::ROLE_TECNICO)->activas()->orderBy('area')->orderBy('name')->get(['id', 'name', 'area']);
+
+        $agrupados = ['cuadrilla' => [], 'limpieza' => []];
+        foreach ($tecnicos as $tec) {
+            $grupo = $tec->area === User::AREA_LIMPIEZA ? 'limpieza' : 'cuadrilla';
+            $agrupados[$grupo][] = ['id' => $tec->id, 'name' => $tec->name, 'area' => $tec->area];
+        }
+
+        return response()->json(['tickets' => $tickets, 'tecnicos' => $agrupados]);
+    }
+
+    /** Asigna (o reasigna) tecnicos a un ticket desde el modal del mapa. */
+    public function asignar(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+        abort_unless($usuario->isAdmin() || $usuario->isSupervisor(), 403);
+
+        $datos = $request->validate([
+            'ticket_id' => ['required', 'integer', 'exists:tickets,id'],
+            'tecnico_ids' => ['required', 'array', 'min:1'],
+            'tecnico_ids.*' => ['integer', 'exists:users,id'],
+            'fecha' => ['nullable', 'date'],
+        ]);
+
+        $ticket = Ticket::findOrFail($datos['ticket_id']);
+        Gate::authorize('assign', $ticket);
+
+        $ids = array_values(array_unique(array_map('intval', $datos['tecnico_ids'])));
+
+        if ($usuario->isSupervisor()) {
+            $invalidos = array_diff($ids, $usuario->tecnicoIds());
+            if ($invalidos !== []) {
+                return response()->json(['message' => 'Solo podés asignar técnicos que estén bajo tu supervisión.'], 422);
+            }
+        }
+
+        try {
+            app(FlujoTicketService::class)->asignar($ticket, $ids, $usuario);
+        } catch (AuthorizationException|\LogicException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Técnicos asignados.',
+            'ticket_id' => $ticket->id,
+            'datos' => $this->construirDatos($usuario, $this->fechaParaRespuesta($request, $ticket, $datos['fecha'] ?? null), null),
+        ]);
+    }
+
+    /** Quita la parada de la gira: desasigna los tecnicos de ese ticket (sin eliminarlo). */
+    public function desasignar(Request $request): JsonResponse
+    {
+        $usuario = $request->user();
+        abort_unless($usuario->isAdmin() || $usuario->isSupervisor(), 403);
+
+        $datos = $request->validate([
+            'ticket_id' => ['required', 'integer', 'exists:tickets,id'],
+            'fecha' => ['nullable', 'date'],
+        ]);
+
+        $ticket = Ticket::findOrFail($datos['ticket_id']);
+        Gate::authorize('assign', $ticket);
+
+        try {
+            app(FlujoTicketService::class)->desasignar($ticket, $usuario);
+        } catch (AuthorizationException|\LogicException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Parada quitada de la gira.',
+            'ticket_id' => $ticket->id,
+            'datos' => $this->construirDatos($usuario, $this->fechaParaRespuesta($request, $ticket, $datos['fecha'] ?? null), null),
+        ]);
+    }
+
+    /**
+     * Fecha para los datos devueltos tras asignar/desasignar: si la vista pidio
+     * fecha vacia ("Todas") o el ticket es de otra fecha que la filtrada, se
+     * devuelve la gira consolidada (null) para que ninguna parada se pierda.
+     */
+    private function fechaParaRespuesta(Request $request, Ticket $ticket, ?string $fechaSolicitada): ?string
+    {
+        $fechaTicket = $ticket->fecha_entrada?->toDateString() ?? $ticket->resuelto_at?->toDateString();
+
+        if ($request->has('fecha') && $fechaSolicitada === null) {
+            return null;
+        }
+        if ($fechaSolicitada !== null && $fechaTicket !== null && $fechaSolicitada !== $fechaTicket) {
+            return null;
+        }
+
+        return $fechaTicket ?? $fechaSolicitada ?? now()->toDateString();
     }
 
     /**

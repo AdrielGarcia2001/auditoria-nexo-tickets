@@ -13,10 +13,12 @@ use App\Models\TicketHistorial;
 use App\Models\User;
 use App\Jobs\SincronizarFotoDrive;
 use App\Notifications\ObservacionTicketAuditoria;
+use App\Services\Google\GoogleDriveService;
 use App\Services\Tickets\FlujoTicketService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -61,6 +63,19 @@ class DetalleTicket extends Component
     public string $edit_calle = '';
     public string $edit_prioridad = '';
     public string $edit_comentarios = '';
+    public string $edit_clase_orden = '';
+    public string $edit_fecha_entrada = '';
+    public string $edit_fin_extrema = '';
+    public string $edit_provincia_codigo = '';
+
+    /** Provincias del modal de edicion: codigo => nombre visible (sin exponer el codigo). */
+    public const PROVINCIAS = [
+        'A36' => 'FORMOSA',
+        'A32' => 'CHACO',
+        'A33' => 'CORRIENTES',
+        'A34' => 'ENTRE RÍOS',
+        'A35' => 'MISIONES',
+    ];
 
     /** @var array<int, string> */
     public array $sugerenciasUbicacion = [];
@@ -107,6 +122,10 @@ class DetalleTicket extends Component
         $this->edit_calle = (string) ($t->calle ?? '');
         $this->edit_prioridad = (string) ($t->prioridad ?? '');
         $this->edit_comentarios = (string) ($t->comentarios ?? '');
+        $this->edit_clase_orden = (string) ($t->clase_orden ?? '');
+        $this->edit_fecha_entrada = $t->fecha_entrada?->format('Y-m-d') ?? '';
+        $this->edit_fin_extrema = $t->fin_extrema?->format('Y-m-d') ?? '';
+        $this->edit_provincia_codigo = (string) ($t->provincia_codigo ?? '');
 
         $this->sugerenciasUbicacion = $this->valoresFrecuentes('ubicacion');
         $this->sugerenciasCalle = $this->valoresFrecuentes('calle');
@@ -142,12 +161,16 @@ class DetalleTicket extends Component
     {
         Gate::authorize('update', $this->ticket());
 
+        $t = $this->ticket();
+
         $this->validate([
             'edit_texto_breve' => ['required', 'string', 'max:255'],
             'edit_prioridad' => ['required', 'string'],
+            'edit_clase_orden' => ['required', 'in:FSMA,FSMC'],
+            'edit_fecha_entrada' => ['required', 'date'],
+            'edit_fin_extrema' => ['nullable', 'date', 'after_or_equal:edit_fecha_entrada'],
+            'edit_provincia_codigo' => ['required', Rule::in(array_merge(array_keys(self::PROVINCIAS), [$t->provincia_codigo]))],
         ]);
-
-        $t = $this->ticket();
 
         // Solo se editan estos campos: estado/estatus (Excel), lo_resolvio,
         // fecha_resolucion y sitio_id no se tocan al guardar la edicion.
@@ -158,6 +181,12 @@ class DetalleTicket extends Component
             'calle' => $t->calle,
             'prioridad' => $t->prioridad,
             'comentarios' => $t->comentarios,
+            'clase_orden' => $t->clase_orden,
+            'tipo' => $t->tipo,
+            'fecha_entrada' => $t->fecha_entrada?->toDateString(),
+            'fin_extrema' => $t->fin_extrema?->toDateString(),
+            'provincia_codigo' => $t->provincia_codigo,
+            'provincia_nombre' => $t->provincia_nombre,
         ];
 
         $t->fill([
@@ -167,6 +196,12 @@ class DetalleTicket extends Component
             'calle' => $this->edit_calle !== '' ? $this->edit_calle : null,
             'prioridad' => $this->edit_prioridad,
             'comentarios' => $this->edit_comentarios !== '' ? $this->edit_comentarios : null,
+            'clase_orden' => $this->edit_clase_orden,
+            'tipo' => $this->edit_clase_orden === 'FSMC' ? 'preventivo' : 'correctivo',
+            'fecha_entrada' => $this->edit_fecha_entrada,
+            'fin_extrema' => $this->edit_fin_extrema !== '' ? $this->edit_fin_extrema : null,
+            'provincia_codigo' => $this->edit_provincia_codigo,
+            'provincia_nombre' => self::PROVINCIAS[$this->edit_provincia_codigo] ?? $t->provincia_nombre,
         ]);
 
         $t->save(); // el evento saving recalcula el SLA
@@ -386,6 +421,37 @@ class DetalleTicket extends Component
     }
 
     /**
+     * Reglas de la subida temporal de Livewire: sin esto, un archivo que supera
+     * el maximo cae en el mensaje generico en ingles ("failed to upload").
+     * El formato se valida despues foto por foto en subirFotos (con mensaje propio).
+     */
+    protected function rules(): array
+    {
+        return [
+            'fotos' => ['nullable', 'array'],
+            'fotos.*' => ['file', 'max:10240'],
+            'fotoCamara' => ['nullable', 'file', 'max:10240'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    protected function validationMessages(): array
+    {
+        return $this->messages();
+    }
+
+    /** Mensajes de validacion de Livewire (su ciclo de subida usa messages()). */
+    protected function messages(): array
+    {
+        return [
+            'fotos.*.max' => 'Cada fotografía puede pesar hasta 10 MB.',
+            'fotoCamara.max' => 'Cada fotografía puede pesar hasta 10 MB.',
+            'fotos.*.file' => 'El archivo no es una imagen válida.',
+            'fotoCamara.file' => 'El archivo no es una imagen válida.',
+        ];
+    }
+
+    /**
      * Sube el lote seleccionado (galeria multiple + camara). Cada foto se
      * procesa en su propia transaccion: un fallo individual no cancela las
      * demas y los archivos de los fallos quedan en la seleccion para reintentar.
@@ -597,9 +663,22 @@ class DetalleTicket extends Component
             throw $e;
         }
 
-        // Sincronizacion con Drive en segundo plano (nunca bloquea la carga local).
+        // Drive recien al aprobar la documentacion: si el ticket YA esta
+        // COMPLETA al subir, se sincroniza en el acto con el token resuelto
+        // (dueno de la carpeta / admin con Google conectado). Si no, la foto
+        // queda pendiente local y no se toca Drive (ni hace falta cuenta).
         try {
-            \App\Jobs\SincronizarFotoDrive::dispatch($foto->id)->afterCommit();
+            if ($ticket->esDocumentacionCompleta()) {
+                $tokenUser = app(GoogleDriveService::class)->usuarioTokenEfectivo(null);
+                if ($tokenUser) {
+                    SincronizarFotoDrive::dispatch($foto->id, $tokenUser->id)->afterCommit();
+                } else {
+                    Log::warning('DetalleTicket: foto subida con documentación COMPLETA pero sin token de Drive válido; queda pendiente local.', [
+                        'foto_id' => $foto->id,
+                        'ticket_id' => $ticket->id,
+                    ]);
+                }
+            }
         } catch (\Throwable $e) {
             report($e);
         }
@@ -833,7 +912,7 @@ class DetalleTicket extends Component
             'puedeAsignar' => $usuario->puedeGestionar(),
             'puedeResolver' => $usuario->puedeGestionar() && $ticket->puedeResolverse(),
             'puedeCerrar' => $usuario->isAdmin() && $ticket->puedeCerrarse(),
-            'puedeReabrir' => $usuario->isAdmin() && $ticket->puedeReabrirse(),
+            'puedeReabrir' => \Illuminate\Support\Facades\Gate::allows('reopen', $ticket) && $ticket->puedeReabrirse(),
             'auditoriasTrabajos' => Gate::allows('viewAuditorias', $ticket)
                 ? $ticket->auditorias()->with('auditor')->get()
                 : collect(),

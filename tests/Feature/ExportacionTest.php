@@ -162,4 +162,34 @@ class ExportacionTest extends TestCase
         $this->assertStringContainsString('Juan Tecnico', $texto);
         $this->assertStringContainsString('2026-01-15', $texto);
     }
+
+    public function test_exportar_con_filtro_tipo_solo_incluye_ese_tipo(): void
+    {
+        $zona = Zona::create(['nombre' => 'ZN', 'codigo' => 'ZN']);
+        $sitio = Sitio::create(['nombre' => 'Sitio', 'zona_id' => $zona->id]);
+        $prev = $this->ticket($sitio, 'T-EXP-PREV');
+        $prev->update(['clase_orden' => 'FSMC', 'tipo' => 'preventivo']);
+        $this->ticket($sitio, 'T-EXP-CORR');
+
+        $response = $this->actingAs($this->user(User::ROLE_ADMIN))
+            ->get(route('tickets.exportar', ['tipo' => 'preventivo']));
+        $response->assertOk();
+
+        $ruta = tempnam(sys_get_temp_dir(), 'exp_').'.xlsx';
+        file_put_contents($ruta, $response->streamedContent());
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($ruta));
+        $texto = '';
+        foreach (['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'] as $entrada) {
+            $contenidoEntrada = $zip->getFromName($entrada);
+            if ($contenidoEntrada !== false) {
+                $texto .= $contenidoEntrada;
+            }
+        }
+        $zip->close();
+        @unlink($ruta);
+
+        $this->assertStringContainsString('T-EXP-PREV', $texto);
+        $this->assertStringNotContainsString('T-EXP-CORR', $texto);
+    }
 }

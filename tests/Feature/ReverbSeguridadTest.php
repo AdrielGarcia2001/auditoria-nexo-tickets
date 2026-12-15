@@ -103,7 +103,13 @@ class ReverbSeguridadTest extends TestCase
 
         $this->assertNotEmpty($origenes);
         $this->assertNotContains('*', $origenes);
-        $this->assertContains('http://127.0.0.1:8000', $origenes);
+        // Reverb compara solo el HOST del Origin: esquema/puerto en la entrada
+        // nunca coincide y el WS es rechazado (4009 Origin not allowed).
+        foreach ($origenes as $origen) {
+            $this->assertStringNotContainsString('://', $origen, "allowed_origins debe ser host pelado: {$origen}");
+            $this->assertStringNotContainsString(':', $origen, "allowed_origins sin puerto: {$origen}");
+        }
+        $this->assertContains('127.0.0.1', $origenes);
     }
 
     public function test_no_autenticado_no_puede_suscribirse_a_ningun_canal_mapa(): void
@@ -172,5 +178,56 @@ class ReverbSeguridadTest extends TestCase
 
         $this->assertStringContainsString('Echo.private(', $blade);
         $this->assertStringNotContainsString("Echo.channel('mapa.vivo')", $blade);
+    }
+
+    public function test_notificacion_observacion_es_broadcast_sincrono_con_payload_para_el_badge(): void
+    {
+        $auditor = $this->usuario(User::ROLE_AUDITOR);
+        $ticket = \App\Models\Ticket::create([
+            'numero_orden' => 'T-NOTIF-1',
+            'clase_orden' => 'FSMA',
+            'estado_workflow' => \App\Models\Ticket::NUEVO,
+            'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas',
+        ]);
+        $auditoria = \App\Models\AuditoriaTrabajo::create([
+            'ticket_id' => $ticket->id,
+            'auditor_id' => $auditor->id,
+            'resultado' => 'con_observaciones',
+            'observaciones' => 'Falta foto del antes',
+        ]);
+        $notificacion = new \App\Notifications\ObservacionTicketAuditoria($auditoria);
+
+        $this->assertInstanceOf(\Illuminate\Contracts\Broadcasting\ShouldBroadcastNow::class, $notificacion);
+        $this->assertContains('database', $notificacion->via($auditor));
+        $this->assertContains('broadcast', $notificacion->via($auditor));
+
+        $mensaje = $notificacion->toBroadcast($auditor);
+        $this->assertSame(0, $mensaje->data['unread'] ?? null);
+        $this->assertArrayHasKey('resumen', $mensaje->data);
+    }
+
+    public function test_evento_gps_es_broadcast_sincrono_con_payload_de_coordenadas(): void
+    {
+        $evento = new NuevaPosicionGps(
+            userId: 7,
+            nombre: 'Tecnico Vivo',
+            area: 'mantenimiento',
+            lat: -26.1650,
+            lng: -58.1550,
+            ticketId: 42,
+            tipo: 'tracking',
+            registradoAt: '2026-12-15T14:00:00-03:00',
+        );
+
+        // Sin pasar por la cola: debe emitir en el mismo request del POST GPS.
+        $this->assertInstanceOf(\Illuminate\Contracts\Broadcasting\ShouldBroadcastNow::class, $evento);
+
+        $payload = $evento->broadcastWith();
+        $this->assertSame(7, $payload['user_id']);
+        $this->assertSame(-26.1650, $payload['lat']);
+        $this->assertSame(-58.1550, $payload['lng']);
+        $this->assertSame('2026-12-15T14:00:00-03:00', $payload['registrado_at']);
+        $this->assertSame(42, $payload['ticket_id']);
     }
 }
