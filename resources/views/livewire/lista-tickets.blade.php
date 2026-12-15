@@ -121,7 +121,11 @@
                             </td>
                             <td class="whitespace-nowrap px-4 py-3 text-xs">
                                 @if ($ticket->sla_vencimiento)
-                                    @if ($ticket->slaVencido())
+                                    @if ($ticket->slaIncumplido())
+                                        <span class="font-semibold text-red-600 dark:text-red-400" title="Vencido el {{ $ticket->sla_vencimiento->format('d/m/Y H:i') }}">
+                                            <svg class="inline h-3.5 w-3.5 align-[-2px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M12 5.5 4 19h16L12 5.5z"/><path stroke-linecap="round" d="M12 10v3.5m0 3h.01"/></svg> vencido (no se cumplió)
+                                        </span>
+                                    @elseif ($ticket->slaVencido())
                                         <span class="font-semibold text-red-600 dark:text-red-400" title="Vencido el {{ $ticket->sla_vencimiento->format('d/m/Y H:i') }}">
                                             <svg class="inline h-3.5 w-3.5 align-[-2px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M12 5.5 4 19h16L12 5.5z"/><path stroke-linecap="round" d="M12 10v3.5m0 3h.01"/></svg> vencido
                                         </span>

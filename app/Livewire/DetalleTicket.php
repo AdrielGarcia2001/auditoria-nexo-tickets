@@ -912,7 +912,7 @@ class DetalleTicket extends Component
             'puedeAsignar' => $usuario->puedeGestionar(),
             'puedeResolver' => $usuario->puedeGestionar() && $ticket->puedeResolverse(),
             'puedeCerrar' => $usuario->isAdmin() && $ticket->puedeCerrarse(),
-            'puedeReabrir' => $usuario->isAdmin() && $ticket->puedeReabrirse(),
+            'puedeReabrir' => \Illuminate\Support\Facades\Gate::allows('reopen', $ticket) && $ticket->puedeReabrirse(),
             'auditoriasTrabajos' => Gate::allows('viewAuditorias', $ticket)
                 ? $ticket->auditorias()->with('auditor')->get()
                 : collect(),

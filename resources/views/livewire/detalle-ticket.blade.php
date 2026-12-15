@@ -18,10 +18,14 @@
                 @include('partials.badge-estado', ['estado' => $ticket->estado_workflow])
                 <span class="rounded-full px-2 py-0.5 font-semibold ring-1 {{ $ticket->tipo === 'preventivo' ? 'bg-cy-500/10 text-cyan-600 dark:text-cy-400 ring-cy-500/20' : 'bg-orange-500/10 text-orange-600 dark:text-orange-400 ring-orange-500/20' }}">{{ $ticket->tipo }}</span>
                 @include('partials.badge-prioridad', ['prioridad' => $ticket->prioridad])
-                @if ($ticket->sla_vencimiento)
+                @if ($ticket->slaIncumplido())
+                    <span class="rounded-full px-2 py-0.5 font-semibold ring-1 bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20" title="Vencía el {{ $ticket->sla_vencimiento->format('d/m/Y H:i') }}">
+                        SLA vencido (no se cumplió)
+                    </span>
+                @elseif ($ticket->sla_vencimiento)
                     <span class="rounded-full px-2 py-0.5 font-semibold ring-1
-                        {{ $ticket->slaVencido() ? 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20' : ($ticket->slaPorVencer() ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20' : 'bg-slate-700/10 text-slate-500 dark:text-slate-400 ring-slate-500/20') }}">
-                        SLA {{ $ticket->slaVencido() ? 'vencido' : $ticket->sla_vencimiento->format('d/m/Y H:i') }}
+                        {{ $ticket->slaPorVencer() ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20' : 'bg-slate-700/10 text-slate-500 dark:text-slate-400 ring-slate-500/20' }}">
+                        SLA {{ $ticket->sla_vencimiento->format('d/m/Y H:i') }}
                     </span>
                 @else
                     <span class="rounded-full bg-slate-700/10 px-2 py-0.5 font-semibold text-slate-500 ring-1 ring-slate-500/20">SIN SLA</span>
@@ -90,8 +94,8 @@
                 <label class="flex items-center gap-2 text-sm font-medium text-purple-600 dark:text-purple-300">
                     <input type="checkbox" wire:model="convertirACorrectivo" class="rounded border-purple-500 text-purple-500 focus:ring-purple-500"> Cambiar de preventivo a correctivo al reabrir
                 </label>
-                <label class="mt-2 block text-sm font-medium text-purple-600 dark:text-purple-300">Motivo de reapertura (opcional)</label>
-                <textarea wire:model="motivoReapertura" rows="2" class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
+                <label class="mt-2 block text-sm font-medium text-purple-600 dark:text-purple-300">Motivo de reapertura (obligatorio)</label>
+                <textarea wire:model="motivoReapertura" rows="2" required class="mt-1 w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors"></textarea>
                 <div class="mt-2 flex gap-2">
                     <button wire:click="reabrir" wire:loading.attr="disabled" class="rounded-xl bg-purple-700 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-95">Confirmar reapertura</button>
                     <button wire:click="$toggle('mostrarReabrir')" class="rounded-xl px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Cancelar</button>

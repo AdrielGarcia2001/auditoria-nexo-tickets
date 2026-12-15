@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\DetalleTicket;
+use App\Livewire\ListaTickets;
 use App\Models\Sitio;
 use App\Models\SupervisorZona;
 use App\Models\Ticket;
@@ -291,6 +292,57 @@ class SelectoresTicketTest extends TestCase
             ->assertOk()
             ->assertSee('Documentación fotográfica')
             ->assertDontSee('(opcional)');
+    }
+
+    public function test_detalle_y_listado_muestran_sla_no_cumplido_en_cerrado_tarde(): void
+    {
+        $ticket = Ticket::create([
+            'numero_orden' => 'T-SLA-TARDE',
+            'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::CERRADO,
+            'fecha_entrada' => '2026-01-01',
+            'prioridad' => '24 horas',
+            'texto_breve' => 'Cerrado fuera de plazo',
+            'ubicacion' => 'Formosa',
+            'provincia_codigo' => 'A36',
+            'provincia_nombre' => 'FORMOSA',
+            'sla_vencimiento' => '2026-01-02 23:59:59',
+            'resuelto_at' => '2026-01-05 10:00:00',
+            'cerrado_at' => '2026-01-06 10:00:00',
+            'fecha_resolucion' => '2026-01-05',
+        ]);
+
+        $this->actingAs($this->admin());
+
+        $this->get(route('tickets.show', $ticket))
+            ->assertOk()
+            ->assertSee('SLA vencido (no se cumplió)');
+
+        Livewire::test(ListaTickets::class)
+            ->assertSee('T-SLA-TARDE')
+            ->assertSee('vencido (no se cumplió)');
+    }
+
+    public function test_ticket_resuelto_a_tiempo_no_muestra_sla_incumplido(): void
+    {
+        $ticket = Ticket::create([
+            'numero_orden' => 'T-SLA-OK',
+            'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::RESUELTO,
+            'fecha_entrada' => '2026-01-09',
+            'prioridad' => '24 horas',
+            'texto_breve' => 'Resuelto a tiempo',
+            'ubicacion' => 'Formosa',
+            'provincia_codigo' => 'A36',
+            'provincia_nombre' => 'FORMOSA',
+            'resuelto_at' => '2026-01-10 10:00:00',
+            'fecha_resolucion' => '2026-01-10',
+        ]);
+
+        $this->actingAs($this->admin())
+            ->get(route('tickets.show', $ticket))
+            ->assertOk()
+            ->assertDontSee('no se cumplió');
     }
 
     public function test_modal_edita_clase_fechas_y_provincia(): void

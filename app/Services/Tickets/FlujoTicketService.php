@@ -229,15 +229,25 @@ class FlujoTicketService
 
     public function reabrir(Ticket $ticket, User $user, bool $convertirACorrectivo = false, ?string $motivo = null): Ticket
     {
-        if (! $user->isAdmin()) {
-            throw new AuthorizationException('Solo el administrador puede reabrir tickets.');
+        if (! $user->isAdmin() && ! $user->isSupervisor()) {
+            throw new AuthorizationException('Solo el administrador o un supervisor pueden reabrir tickets.');
+        }
+
+        if ($user->isSupervisor()
+            && ! in_array(strtoupper((string) $ticket->provincia_codigo), $user->provinciasAutorizadas(), true)) {
+            throw new AuthorizationException('Solo podés reabrir tickets de tu provincia operativa.');
         }
 
         if (! $ticket->puedeReabrirse()) {
             throw new \LogicException('Solo se puede reabrir un ticket que este Resuelto.');
         }
 
+        if (trim((string) $motivo) === '') {
+            throw new \LogicException('El motivo de reapertura es obligatorio.');
+        }
+
         $tipoAnterior = $ticket->tipo;
+        $documentacionAnterior = $ticket->documentacion_estado ?? Ticket::DOC_PENDIENTE;
 
         $ticket->estado_workflow = Ticket::NUEVO;
         $ticket->reabierto = true;
@@ -245,6 +255,11 @@ class FlujoTicketService
         $ticket->resuelto_at = null;
         $ticket->lo_resolvio = null;
         $ticket->fecha_resolucion = null;
+        // La documentacion vuelve a PENDIENTE: lo aprobado para la resolucion
+        // anterior no alcanza para el nuevo ciclo (queda auditado abajo).
+        $ticket->documentacion_estado = Ticket::DOC_PENDIENTE;
+        $ticket->documentacion_marcada_por = null;
+        $ticket->documentacion_marcada_at = null;
 
         if ($convertirACorrectivo && $ticket->tipo === 'preventivo') {
             $ticket->tipo = 'correctivo';
@@ -271,6 +286,9 @@ class FlujoTicketService
                 'tipo_anterior' => $tipoAnterior,
                 'tipo_nuevo' => $ticket->tipo,
                 'convertido_a_correctivo' => $convertirACorrectivo,
+                'documentacion_anterior' => $documentacionAnterior,
+                'documentacion_nueva' => Ticket::DOC_PENDIENTE,
+                'motivo' => $motivo,
             ],
         ]);
 

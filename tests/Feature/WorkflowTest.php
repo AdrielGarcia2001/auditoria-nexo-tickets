@@ -135,6 +135,52 @@ class WorkflowTest extends TestCase
         $this->assertSame(Ticket::CERRADO, $ticket->refresh()->estado_workflow);
     }
 
+    public function test_supervisor_puede_reabrir_resuelto_de_su_provincia_y_resetea_documentacion(): void
+    {
+        $admin = $this->admin();
+        $sup = $this->supervisor();
+        $ticket = $this->ticketNuevo();
+        $ticket->update(['provincia_codigo' => 'A36']);
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_COMPLETA);
+        $this->assertSame(Ticket::DOC_COMPLETA, $ticket->refresh()->documentacion_estado);
+
+        app(FlujoTicketService::class)->reabrir($ticket->refresh(), $sup, false, 'Falta un trabajo complementario');
+
+        $ticket->refresh();
+        $this->assertSame(Ticket::NUEVO, $ticket->estado_workflow);
+        $this->assertTrue($ticket->reabierto);
+        $this->assertSame(Ticket::DOC_PENDIENTE, $ticket->documentacion_estado);
+        $this->assertNull($ticket->documentacion_marcada_por);
+        $this->assertDatabaseHas('ticket_historial', [
+            'ticket_id' => $ticket->id,
+            'accion' => 'reabierto',
+            'user_id' => $sup->id,
+        ]);
+    }
+
+    public function test_supervisor_no_puede_reabrir_ticket_de_otra_provincia(): void
+    {
+        $sup = $this->supervisor();
+        $ticket = $this->ticketNuevo();
+        $ticket->update(['provincia_codigo' => 'A32', 'provincia_nombre' => 'CHACO']);
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+
+        $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+        app(FlujoTicketService::class)->reabrir($ticket->refresh(), $sup, false, 'motivo');
+    }
+
+    public function test_reabrir_exige_motivo(): void
+    {
+        $admin = $this->admin();
+        $sup = $this->supervisor();
+        $ticket = $this->ticketNuevo();
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+
+        $this->expectException(\LogicException::class);
+        app(FlujoTicketService::class)->reabrir($ticket->refresh(), $admin, false, '   ');
+    }
+
     public function test_solo_admin_puede_cerrar(): void
     {
         $sup = $this->supervisor();
@@ -214,7 +260,7 @@ class WorkflowTest extends TestCase
         $this->assertSame(now()->toDateString(), $ticket->fecha_resolucion->toDateString());
         $this->assertSame($sup->id, $ticket->resuelto_por);
 
-        app(FlujoTicketService::class)->reabrir($ticket, $admin);
+        app(FlujoTicketService::class)->reabrir($ticket, $admin, false, 'Reapertura de prueba');
 
         $ticket->refresh();
         $this->assertNull($ticket->lo_resolvio);
