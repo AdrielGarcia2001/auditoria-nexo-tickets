@@ -570,6 +570,25 @@ class FotografiasB3Test extends TestCase
         );
     }
 
+    public function test_nombre_carpeta_area_divide_mantenimiento_y_limpieza(): void
+    {
+        $servicio = app(GoogleDriveService::class);
+
+        $mantenimiento = Ticket::create([
+            'numero_orden' => 'T-AREA-MANT', 'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'origen_hoja' => 'MANT (M01PR004)',
+        ]);
+        $limpieza = Ticket::create([
+            'numero_orden' => 'T-AREA-LIMP', 'clase_orden' => 'FSMA',
+            'estado_workflow' => Ticket::NUEVO, 'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas', 'origen_hoja' => 'LIMP (M01PR012)',
+        ]);
+
+        $this->assertSame('MANTENIMIENTO', $servicio->nombreCarpetaArea($mantenimiento));
+        $this->assertSame('LIMPIEZA', $servicio->nombreCarpetaArea($limpieza));
+    }
+
     public function test_servicio_resuelve_token_del_contexto_sin_sesion(): void
     {
         $admin = $this->usuario(User::ROLE_ADMIN);

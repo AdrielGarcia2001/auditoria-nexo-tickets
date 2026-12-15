@@ -116,8 +116,13 @@ class GoogleDriveService
                 'description' => $texto !== '' ? $texto : null,
             ]);
 
-            $padre = config('google.parent_folder_id');
-            if ($padre) {
+            // Division por area: MANTENIMIENTO/ y LIMPIEZA/ en la raiz (o dentro
+            // de GOOGLE_PARENT_FOLDER_ID si esta configurado), y la carpeta del
+            // ticket adentro de la suya segun el area del ticket.
+            $idCarpetaArea = $this->idCarpetaArea($drive, $this->nombreCarpetaArea($ticket));
+            if ($idCarpetaArea) {
+                $metadata->setParents([$idCarpetaArea]);
+            } elseif ($padre = config('google.parent_folder_id')) {
                 $metadata->setParents([$padre]);
             }
 
@@ -178,6 +183,54 @@ class GoogleDriveService
 
             return null;
         }
+    }
+
+    /** @var array<string, string> ids de carpetas por area ya resueltos en esta instancia */
+    private array $idsCarpetasArea = [];
+
+    /** Nombre de la carpeta raiz segun el area del ticket. */
+    public function nombreCarpetaArea(Ticket $ticket): string
+    {
+        return $ticket->area() === 'limpieza' ? 'LIMPIEZA' : 'MANTENIMIENTO';
+    }
+
+    /**
+     * Busca (o crea) la carpeta raiz del area dentro de GOOGLE_PARENT_FOLDER_ID
+     * si esta configurado, o en la raiz de la cuenta. Se cachea por instancia:
+     * en un job de sincronizacion la carpeta se resuelve una sola vez.
+     */
+    private function idCarpetaArea(DriveService $drive, string $nombre): ?string
+    {
+        if (isset($this->idsCarpetasArea[$nombre])) {
+            return $this->idsCarpetasArea[$nombre];
+        }
+
+        $padre = config('google.parent_folder_id');
+        $consulta = "name = '" . $nombre . "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+        if ($padre) {
+            $consulta .= " and '" . $padre . "' in parents";
+        }
+
+        $lista = $drive->files->listFiles([
+            'q' => $consulta,
+            'fields' => 'files(id,name)',
+            'orderBy' => 'createdTime',
+            'pageSize' => 5,
+        ]);
+        $id = $lista->getFiles()[0]?->getId();
+
+        if (! $id) {
+            $metadata = new DriveFile([
+                'name' => $nombre,
+                'mimeType' => 'application/vnd.google-apps.folder',
+            ]);
+            if ($padre) {
+                $metadata->setParents([$padre]);
+            }
+            $id = $drive->files->create($metadata, ['fields' => 'id'])->getId();
+        }
+
+        return $this->idsCarpetasArea[$nombre] = $id;
     }
 
     /** Extrae el ID de la carpeta del ticket desde su URL de Drive. */
