@@ -42,6 +42,8 @@
             @endif
             @if ($puedeCerrar)
                 <button wire:click="$toggle('mostrarCerrar')" class="inline-flex items-center gap-2 rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white hover:bg-cy-700 dark:bg-cy-400 dark:text-night-900 dark:hover:bg-cy-300 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Cerrar ticket</button>
+            @endif
+            @if ($puedeReabrir)
                 <button wire:click="$toggle('mostrarReabrir')" class="inline-flex items-center gap-2 rounded-xl bg-purple-500/10 px-4 py-2 text-sm font-semibold text-purple-700 dark:text-purple-300 border border-purple-500/20 hover:bg-purple-500/20 transition-colors active:scale-95"><svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10a8 8 0 1 1 2.2 6.2"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v-6h6"/></svg> Reabrir</button>
             @endif
             @if ($puedeAsignar)
@@ -125,31 +127,50 @@
                 <h2 class="font-display font-semibold text-slate-900 dark:text-white">Datos del Excel</h2>
                 <dl class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                     @php
-                        $campos = [
+                        // Clase en lenguaje claro (FSMA=Correctivo, FSMC=Preventivo segun
+                        // los datos reales); el codigo sigue siendo el valor guardado.
+                        $claseLegible = match ($ticket->clase_orden) {
+                            'FSMA' => 'Correctivo',
+                            'FSMC' => 'Preventivo',
+                            default => $ticket->clase_orden ?: ucfirst((string) ($ticket->tipo ?? '')),
+                        };
+                        $tieneValor = fn ($valor) => $valor !== null && !(is_string($valor) && trim($valor) === '');
+                        $campos = array_filter([
                             'MDA' => $ticket->mda,
                             'N° ORDEN' => $ticket->numero_orden,
-                            'CLASE ORDEN' => $ticket->clase_orden,
+                            'CLASE ORDEN' => $tieneValor($claseLegible) ? $claseLegible : null,
                             'FECHA ENTRADA' => $ticket->fecha_entrada?->format('d/m/Y'),
                             'TEXTO BREVE' => $ticket->texto_breve,
                             'CALLE' => $ticket->calle,
                             'UBICACION' => $ticket->ubicacion,
-                            'PROVINCIA' => $ticket->provincia_codigo.' · '.$ticket->provincia_nombre,
+                            'PROVINCIA' => $ticket->provincia_nombre ?: $ticket->sitio?->provincia_nombre ?: $ticket->provincia_codigo,
                             'INICIO EXTREMA' => $ticket->inicio_extrema?->format('d/m/Y'),
                             'FIN EXTREMA' => $ticket->fin_extrema?->format('d/m/Y'),
                             'PRIORIDAD' => $ticket->prioridad,
-                            'LO RESOLVIÓ' => $ticket->lo_resolvio,
-                            'FECHA DE RESOLUCIÓN' => $ticket->fecha_resolucion?->format('d/m/Y'),
                             'AÑO' => $ticket->anio,
                             'HOJA / FILA' => ($ticket->origen_hoja ? $ticket->origen_hoja.' · fila '.$ticket->fila_origen : null),
+                        ], $tieneValor);
+                        $camposResolucion = array_filter([
+                            'LO RESOLVIÓ' => $ticket->lo_resolvio,
+                            'FECHA DE RESOLUCIÓN' => $ticket->fecha_resolucion?->format('d/m/Y'),
                             'RESOLUCIÓN' => $ticket->comentarios,
-                        ];
+                        ], $tieneValor);
                     @endphp
                     @foreach ($campos as $etiqueta => $valor)
                         <div class="flex gap-2 border-b border-slate-200 dark:border-white/5 py-1">
                             <dt class="w-44 shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $etiqueta }}</dt>
-                            <dd class="min-w-0 flex-1 break-words text-slate-600 dark:text-slate-300">{{ $valor ?? '—' }}</dd>
+                            <dd class="min-w-0 flex-1 break-words text-slate-600 dark:text-slate-300">{{ $valor }}</dd>
                         </div>
                     @endforeach
+                    @if ($camposResolucion !== [])
+                        <h3 class="col-span-full mt-3 text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Resolución</h3>
+                        @foreach ($camposResolucion as $etiqueta => $valor)
+                            <div class="flex gap-2 border-b border-slate-200 dark:border-white/5 py-1">
+                                <dt class="w-44 shrink-0 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $etiqueta }}</dt>
+                                <dd class="min-w-0 flex-1 break-words text-slate-600 dark:text-slate-300">{{ $valor }}</dd>
+                            </div>
+                        @endforeach
+                    @endif
                 </dl>
             </div>
 
@@ -500,6 +521,38 @@
                             <option value="Programado Mensual">Programado Mensual</option>
                         </select>
                         @error('edit_prioridad') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Clase de orden</label>
+                        <select wire:model="edit_clase_orden" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                            <option value="FSMA">Correctivo</option>
+                            <option value="FSMC">Preventivo</option>
+                        </select>
+                        @error('edit_clase_orden') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Provincia</label>
+                        <select wire:model="edit_provincia_codigo" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                            @foreach (\App\Livewire\DetalleTicket::PROVINCIAS as $codigoProvincia => $nombreProvincia)
+                                <option value="{{ $codigoProvincia }}">{{ $nombreProvincia }}</option>
+                            @endforeach
+                            @if ($ticket->provincia_codigo && !isset(\App\Livewire\DetalleTicket::PROVINCIAS[$ticket->provincia_codigo]))
+                                <option value="{{ $ticket->provincia_codigo }}">{{ $ticket->provincia_nombre ?: $ticket->provincia_codigo }}</option>
+                            @endif
+                        </select>
+                        @error('edit_provincia_codigo') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Fecha de entrada</label>
+                        <input type="date" wire:model="edit_fecha_entrada"
+                               class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        @error('edit_fecha_entrada') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Fecha de salida</label>
+                        <input type="date" wire:model="edit_fin_extrema"
+                               class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                        @error('edit_fin_extrema') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                     </div>
                     <div class="sm:col-span-2">
                         <label class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Resolución (Excel)</label>

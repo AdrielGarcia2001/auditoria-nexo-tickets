@@ -61,6 +61,19 @@ class DetalleTicket extends Component
     public string $edit_calle = '';
     public string $edit_prioridad = '';
     public string $edit_comentarios = '';
+    public string $edit_clase_orden = '';
+    public string $edit_fecha_entrada = '';
+    public string $edit_fin_extrema = '';
+    public string $edit_provincia_codigo = '';
+
+    /** Provincias del modal de edicion: codigo => nombre visible (sin exponer el codigo). */
+    public const PROVINCIAS = [
+        'A36' => 'FORMOSA',
+        'A32' => 'CHACO',
+        'A33' => 'CORRIENTES',
+        'A34' => 'ENTRE RÍOS',
+        'A35' => 'MISIONES',
+    ];
 
     /** @var array<int, string> */
     public array $sugerenciasUbicacion = [];
@@ -107,6 +120,10 @@ class DetalleTicket extends Component
         $this->edit_calle = (string) ($t->calle ?? '');
         $this->edit_prioridad = (string) ($t->prioridad ?? '');
         $this->edit_comentarios = (string) ($t->comentarios ?? '');
+        $this->edit_clase_orden = (string) ($t->clase_orden ?? '');
+        $this->edit_fecha_entrada = $t->fecha_entrada?->format('Y-m-d') ?? '';
+        $this->edit_fin_extrema = $t->fin_extrema?->format('Y-m-d') ?? '';
+        $this->edit_provincia_codigo = (string) ($t->provincia_codigo ?? '');
 
         $this->sugerenciasUbicacion = $this->valoresFrecuentes('ubicacion');
         $this->sugerenciasCalle = $this->valoresFrecuentes('calle');
@@ -142,12 +159,16 @@ class DetalleTicket extends Component
     {
         Gate::authorize('update', $this->ticket());
 
+        $t = $this->ticket();
+
         $this->validate([
             'edit_texto_breve' => ['required', 'string', 'max:255'],
             'edit_prioridad' => ['required', 'string'],
+            'edit_clase_orden' => ['required', 'in:FSMA,FSMC'],
+            'edit_fecha_entrada' => ['required', 'date'],
+            'edit_fin_extrema' => ['nullable', 'date', 'after_or_equal:edit_fecha_entrada'],
+            'edit_provincia_codigo' => ['required', Rule::in(array_merge(array_keys(self::PROVINCIAS), [$t->provincia_codigo]))],
         ]);
-
-        $t = $this->ticket();
 
         // Solo se editan estos campos: estado/estatus (Excel), lo_resolvio,
         // fecha_resolucion y sitio_id no se tocan al guardar la edicion.
@@ -158,6 +179,12 @@ class DetalleTicket extends Component
             'calle' => $t->calle,
             'prioridad' => $t->prioridad,
             'comentarios' => $t->comentarios,
+            'clase_orden' => $t->clase_orden,
+            'tipo' => $t->tipo,
+            'fecha_entrada' => $t->fecha_entrada?->toDateString(),
+            'fin_extrema' => $t->fin_extrema?->toDateString(),
+            'provincia_codigo' => $t->provincia_codigo,
+            'provincia_nombre' => $t->provincia_nombre,
         ];
 
         $t->fill([
@@ -167,6 +194,12 @@ class DetalleTicket extends Component
             'calle' => $this->edit_calle !== '' ? $this->edit_calle : null,
             'prioridad' => $this->edit_prioridad,
             'comentarios' => $this->edit_comentarios !== '' ? $this->edit_comentarios : null,
+            'clase_orden' => $this->edit_clase_orden,
+            'tipo' => $this->edit_clase_orden === 'FSMC' ? 'preventivo' : 'correctivo',
+            'fecha_entrada' => $this->edit_fecha_entrada,
+            'fin_extrema' => $this->edit_fin_extrema !== '' ? $this->edit_fin_extrema : null,
+            'provincia_codigo' => $this->edit_provincia_codigo,
+            'provincia_nombre' => self::PROVINCIAS[$this->edit_provincia_codigo] ?? $t->provincia_nombre,
         ]);
 
         $t->save(); // el evento saving recalcula el SLA

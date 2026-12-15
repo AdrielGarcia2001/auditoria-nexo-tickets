@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Registro manual de tickets uno por uno (solo supervisores). */
 class TicketCrearController extends Controller
@@ -47,11 +48,10 @@ class TicketCrearController extends Controller
             'calle' => ['nullable', 'string', 'max:255'],
             'ubicacion' => ['required', 'string', 'max:255'],
             'sitio_id' => ['nullable', 'exists:sitios,id'],
-            'provincia_codigo' => ['required', 'string', 'max:10', 'in:A32,A33,A34,A35,A36,A41,A43,A45,A47,A48'],
             'provincia_nombre' => ['required', 'string', 'max:100'],
             'doc_adjunto' => ['nullable', 'string', 'max:255'],
             'inicio_extrema' => ['nullable', 'date'],
-            'fin_extrema' => ['nullable', 'date'],
+            'fin_extrema' => ['nullable', 'date', 'after_or_equal:fecha_entrada'],
             'prioridad' => ['required', 'string', 'max:50', Rule::in(array_keys(Ticket::PRIORIDAD_HORAS))],
             'documentacion' => ['nullable', 'string', 'max:500'],
             'comentarios' => ['nullable', 'string'],
@@ -84,9 +84,25 @@ class TicketCrearController extends Controller
             'A36' => 'FORMOSA', 'A41' => 'CATAMARCA', 'A43' => 'JUJUY', 'A45' => 'RIOJA',
             'A47' => 'SALTA', 'A48' => 'SANTIAGO DEL ESTERO',
         ];
-        if (! $datos['provincia_nombre']) {
-            $datos['provincia_nombre'] = $provinciaNombres[$datos['provincia_codigo']] ?? strtoupper($datos['provincia_codigo']);
+
+        // La UI pide solo el nombre de provincia (ej. FORMOSA): el codigo
+        // asociado se deriva aca, sin exponerlo como campo separado.
+        $sinAcentos = fn (string $texto) => strtr(mb_strtoupper(trim($texto)), 'ÁÉÍÓÚÜÑ', 'AEIOUUN');
+        $nombreNormalizado = $sinAcentos((string) $datos['provincia_nombre']);
+        $codigoProvincia = null;
+        foreach ($provinciaNombres as $codigo => $nombre) {
+            if ($sinAcentos($nombre) === $nombreNormalizado) {
+                $codigoProvincia = $codigo;
+                break;
+            }
         }
+        if ($codigoProvincia === null) {
+            throw ValidationException::withMessages([
+                'provincia_nombre' => 'La provincia indicada no es válida. Usá una de: ' . implode(', ', $provinciaNombres) . '.',
+            ]);
+        }
+        $datos['provincia_codigo'] = $codigoProvincia;
+        $datos['provincia_nombre'] = $provinciaNombres[$codigoProvincia];
 
         DB::transaction(function () use ($datos, $usuario) {
             $tipo = $datos['clase_orden'] === 'FSMC' ? 'preventivo' : 'correctivo';

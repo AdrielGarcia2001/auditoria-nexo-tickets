@@ -42,6 +42,12 @@
                     @error('fecha_entrada') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
                 <div>
+                    <label for="fin_extrema" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Fecha de salida</label>
+                    <input id="fin_extrema" type="date" name="fin_extrema" value="{{ old('fin_extrema') }}"
+                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                    @error('fin_extrema') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label for="texto_breve" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Texto breve <span class="text-red-600 dark:text-red-400">*</span></label>
                     <input id="texto_breve" type="text" name="texto_breve" value="{{ old('texto_breve') }}"
                            class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
@@ -54,6 +60,12 @@
                     @error('ubicacion') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
                 <div>
+                    <label for="calle" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Calle</label>
+                    <input id="calle" type="text" name="calle" value="{{ old('calle') }}"
+                           class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
+                    @error('calle') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label for="prioridad" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Prioridad <span class="text-red-600 dark:text-red-400">*</span></label>
                     <select id="prioridad" name="prioridad" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                         @foreach ($prioridades as $p)
@@ -63,19 +75,8 @@
                     @error('prioridad') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
                 <div>
-                    <label for="provincia_codigo" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Provincia <span class="text-red-600 dark:text-red-400">*</span></label>
-                    <select id="provincia_codigo" name="provincia_codigo" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
-                        <option value="A36">FORMOSA (A36)</option>
-                        <option value="A32">CHACO (A32)</option>
-                        <option value="A33">CORRIENTES (A33)</option>
-                        <option value="A34">ENTRE RÍOS (A34)</option>
-                        <option value="A35">MISIONES (A35)</option>
-                    </select>
-                    @error('provincia_codigo') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
-                </div>
-                <div>
-                    <label for="provincia_nombre" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Nombre provincia <span class="text-red-600 dark:text-red-400">*</span></label>
-                    <input id="provincia_nombre" type="text" name="provincia_nombre" value="{{ old('provincia_nombre', 'FORMOSA') }}"
+                    <label for="provincia_nombre" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">Provincia <span class="text-red-600 dark:text-red-400">*</span></label>
+                    <input id="provincia_nombre" type="text" name="provincia_nombre" value="{{ old('provincia_nombre', 'FORMOSA') }}" placeholder="Ej.: FORMOSA" maxlength="100"
                            class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400 transition-colors">
                     @error('provincia_nombre') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
@@ -93,7 +94,7 @@
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ([
-                        ['mda','MDA','text'], ['calle','Calle','text'],
+                        ['mda','MDA','text'],
                     ] as [$campo, $etiqueta, $tipo])
                         <div>
                             <label for="{{ $campo }}" class="mb-1.5 block text-sm font-medium text-slate-600 dark:text-slate-300">{{ $etiqueta }}</label>
