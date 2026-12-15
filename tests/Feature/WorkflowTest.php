@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Ticket;
+use App\Models\TicketAsignacion;
 use App\Models\User;
+use App\Notifications\TicketEventoNotificacion;
 use App\Services\Tickets\FlujoTicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class WorkflowTest extends TestCase
@@ -179,6 +182,88 @@ class WorkflowTest extends TestCase
 
         $this->expectException(\LogicException::class);
         app(FlujoTicketService::class)->reabrir($ticket->refresh(), $admin, false, '   ');
+    }
+
+    public function test_asignar_notifica_solo_a_los_tecnicos_nuevos_y_desasignar_a_los_quitados(): void
+    {
+        Notification::fake();
+        $sup = $this->supervisor();
+        $t1 = $this->tecnico();
+        $t2 = $this->tecnico();
+        $ticket = $this->ticketNuevo();
+
+        app(FlujoTicketService::class)->asignar($ticket, [$t1->id], $sup);
+
+        Notification::assertSentTo($t1, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'asignacion' && $n->data['ticket_id'] === $ticket->id);
+        Notification::assertNotSentTo($t2, TicketEventoNotificacion::class);
+
+        // Reasignar agregando al segundo: el primero NO recibe otra vez.
+        app(FlujoTicketService::class)->asignar($ticket->refresh(), [$t1->id, $t2->id], $sup);
+        Notification::assertSentToTimes($t1, TicketEventoNotificacion::class, 1);
+        Notification::assertSentToTimes($t2, TicketEventoNotificacion::class, 1);
+
+        app(FlujoTicketService::class)->desasignar($ticket->refresh(), $sup);
+        Notification::assertSentTo($t1, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'desasignacion');
+        Notification::assertSentTo($t2, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'desasignacion');
+    }
+
+    public function test_marcar_completa_avisa_a_admins_y_devolver_pendiente_avisa_a_tecnicos(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $sup = $this->supervisor();
+        $tec = $this->tecnico();
+        $ticket = $this->ticketNuevo();
+        TicketAsignacion::create(['ticket_id' => $ticket->id, 'tecnico_id' => $tec->id]);
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_COMPLETA);
+        Notification::assertSentTo($admin, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'listo_cerrar');
+
+        Notification::fake();
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket->refresh(), $sup, Ticket::DOC_PENDIENTE);
+        Notification::assertSentTo($tec, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'documentacion_devuelta');
+    }
+
+    public function test_resolver_con_documentacion_ya_completa_avisa_a_admins(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $sup = $this->supervisor();
+        $ticket = $this->ticketNuevo();
+
+        app(FlujoTicketService::class)->marcarDocumentacion($ticket, $sup, Ticket::DOC_COMPLETA);
+        Notification::assertNotSentTo($admin, TicketEventoNotificacion::class);
+
+        app(FlujoTicketService::class)->resolver($ticket->refresh(), $sup);
+        Notification::assertSentTo($admin, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'listo_cerrar');
+    }
+
+    public function test_reabrir_notifica_a_tecnicos_y_a_otros_admins(): void
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $otroAdmin = $this->admin();
+        $sup = $this->supervisor();
+        $tec = $this->tecnico();
+        $ticket = $this->ticketNuevo();
+        $ticket->update(['provincia_codigo' => 'A36']);
+        TicketAsignacion::create(['ticket_id' => $ticket->id, 'tecnico_id' => $tec->id]);
+        app(FlujoTicketService::class)->resolver($ticket, $sup);
+        Notification::fake();
+
+        app(FlujoTicketService::class)->reabrir($ticket->refresh(), $sup, false, 'Falta terminar el trabajo');
+
+        Notification::assertSentTo($tec, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'reapertura');
+        Notification::assertSentTo($admin, TicketEventoNotificacion::class,
+            fn ($n) => $n->data['tipo'] === 'reapertura');
     }
 
     public function test_solo_admin_puede_cerrar(): void

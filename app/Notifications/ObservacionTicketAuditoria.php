@@ -4,15 +4,18 @@ namespace App\Notifications;
 
 use App\Models\AuditoriaTrabajo;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 
 /**
- * Notificacion (solo base de datos) al supervisor de la zona del ticket
- * cuando una auditoria registra observaciones. No modifica el ticket:
- * la decision sobre que hacer queda en el supervisor.
+ * Notificacion al supervisor de la zona del ticket cuando una auditoria
+ * registra observaciones. Persiste en base de datos y se transmite en vivo
+ * por Reverb (canal privado del usuario) en el mismo request, sin cola.
+ * No modifica el ticket: la decision queda en el supervisor.
  */
-class ObservacionTicketAuditoria extends Notification
+class ObservacionTicketAuditoria extends Notification implements ShouldBroadcastNow
 {
     use Queueable;
 
@@ -23,7 +26,19 @@ class ObservacionTicketAuditoria extends Notification
     /** @return array<int, string> */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['database', 'broadcast'];
+    }
+
+    /** Payload en vivo: datos de la notificacion + contador de no leidas actualizado. */
+    public function toBroadcast(object $notifiable): BroadcastMessage
+    {
+        $sinLeer = method_exists($notifiable, 'unreadNotifications')
+            ? $notifiable->unreadNotifications()->count()
+            : 0;
+
+        return new BroadcastMessage(array_merge($this->toArray($notifiable), [
+            'unread' => $sinLeer,
+        ]));
     }
 
     /** @return array<string, mixed> */

@@ -4,6 +4,8 @@ namespace App\Services\Tickets;
 
 use App\Jobs\SincronizarFotoDrive;
 use App\Models\Ticket;
+use App\Notifications\TicketEventoNotificacion;
+use Illuminate\Support\Facades\Notification;
 use App\Models\TicketComentario;
 use App\Models\TicketFoto;
 use App\Models\TicketHistorial;
@@ -89,6 +91,13 @@ class FlujoTicketService
                 ],
             ]);
         });
+
+        // Si la documentacion ya estaba COMPLETA, el ticket queda listo para cerrar.
+        if ($ticket->esDocumentacionCompleta()) {
+            $this->notificarEvento($ticket, $user, 'listo_cerrar',
+                "El ticket #{$ticket->numero_orden} quedó listo para cerrar (documentación completa).",
+                $this->adminsActivos());
+        }
 
         return $ticket;
     }
@@ -181,6 +190,19 @@ class FlujoTicketService
 
         if ($nuevoEstado === Ticket::DOC_COMPLETA) {
             $this->sincronizarFotosPendientes($ticket->refresh(), $tokenUser);
+
+            // Recien aprobada y ya resuelto: avisar a los admins que pueden cerrar.
+            if ($estadoAnterior !== Ticket::DOC_COMPLETA && $ticket->refresh()->esResuelto()) {
+                $this->notificarEvento($ticket, $user, 'listo_cerrar',
+                    "El ticket #{$ticket->numero_orden} quedó listo para cerrar (documentación completa).",
+                    $this->adminsActivos());
+            }
+        }
+
+        if ($nuevoEstado === Ticket::DOC_PENDIENTE && $estadoAnterior === Ticket::DOC_COMPLETA) {
+            $this->notificarEvento($ticket, $user, 'documentacion_devuelta',
+                "La documentación del ticket #{$ticket->numero_orden} volvió a PENDIENTE.",
+                $ticket->tecnicos()->get());
         }
 
         return $ticket;
@@ -292,6 +314,10 @@ class FlujoTicketService
             ],
         ]);
 
+        $resumenReapertura = "El ticket #{$ticket->numero_orden} fue reabierto: {$motivo}";
+        $this->notificarEvento($ticket, $user, 'reapertura', $resumenReapertura, $ticket->tecnicos()->get());
+        $this->notificarEvento($ticket, $user, 'reapertura', $resumenReapertura, $this->adminsActivos());
+
         return $ticket;
     }
 
@@ -342,6 +368,14 @@ class FlujoTicketService
             'detalles' => ['tecnicos' => $tecnicos->pluck('name')->all()],
         ]);
 
+        // Avisar solo a los tecnicos que entraron ahora (no a los que ya estaban).
+        $nuevosIds = array_values(array_diff($tecnicoIds, $antes));
+        if ($nuevosIds !== []) {
+            $this->notificarEvento($ticket, $user, 'asignacion',
+                "Se te asignó el ticket #{$ticket->numero_orden}.",
+                User::whereIn('id', $nuevosIds)->get());
+        }
+
         return $ticket->refresh();
     }
 
@@ -366,6 +400,43 @@ class FlujoTicketService
             'detalles' => ['tecnicos' => $nombresAntes],
         ]);
 
+        if ($antes !== []) {
+            $this->notificarEvento($ticket, $user, 'desasignacion',
+                "Ya no estás asignado al ticket #{$ticket->numero_orden}.",
+                User::whereIn('id', $antes)->get());
+        }
+
         return $ticket->refresh();
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Collection<int, User> */
+    private function adminsActivos()
+    {
+        return User::where('role', User::ROLE_ADMIN)->where('activo', true)->get();
+    }
+
+    /**
+     * Notifica un evento del ticket a los destinatarios dados (sin el actor),
+     * persistiendo en BD y transmitiendo en vivo por su canal privado.
+     *
+     * @param  iterable<int, User>  $destinatarios
+     */
+    private function notificarEvento(Ticket $ticket, User $actor, string $tipo, string $resumen, iterable $destinatarios): void
+    {
+        $destinatarios = collect($destinatarios)->filter(fn ($destinatario) => $destinatario->id !== $actor->id);
+
+        if ($destinatarios->isEmpty()) {
+            return;
+        }
+
+        Notification::send($destinatarios, new TicketEventoNotificacion([
+            'tipo' => $tipo,
+            'ticket_id' => $ticket->id,
+            'numero_orden' => $ticket->numero_orden,
+            'resumen' => $resumen,
+            'actor_id' => $actor->id,
+            'actor_nombre' => $actor->name,
+            'fecha' => now()->toIso8601String(),
+        ]));
     }
 }

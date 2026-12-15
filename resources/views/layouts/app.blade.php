@@ -120,9 +120,7 @@
                         <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9a6 6 0 0 0-12 0v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/>
                         </svg>
-                            @if ($dropdownUnread > 0)
-                                <span class="absolute top-0.5 right-0.5 min-w-5 h-5 rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:bg-red-500 dark:ring-night-800">{{ $dropdownUnread }}</span>
-                            @endif
+                            <span id="notif-badge" class="absolute top-0.5 right-0.5 min-w-5 h-5 rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:bg-red-500 dark:ring-night-800 {{ $dropdownUnread > 0 ? '' : 'hidden' }}">{{ $dropdownUnread }}</span>
                         </button>
                         <div x-show="notifOpen"
                              x-cloak
@@ -135,7 +133,7 @@
                              x-transition:leave-end="opacity-0 translate-y-1 scale-95">
                             <div class="px-4 py-3 border-b border-slate-200 dark:border-white/10">
                                 <h3 class="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Notificaciones</h3>
-                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ $dropdownUnread }} sin leer</p>
+                                <p id="notif-count" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ $dropdownUnread }} sin leer</p>
                             </div>
                             <div class="max-h-72 overflow-y-auto py-2 space-y-1">
                                 @forelse ($dropdownNotifs as $n)
@@ -307,6 +305,16 @@
         </footer>
     </div>
 
+    {{-- Toast de notificacion en vivo (Reverb) --}}
+    <div id="notif-toast" class="fixed bottom-4 right-4 z-[1200] hidden w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-night-800">
+        <div class="flex items-start justify-between gap-2">
+            <p class="text-sm font-semibold text-slate-900 dark:text-white">Nueva notificación</p>
+            <button type="button" onclick="document.getElementById('notif-toast').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 dark:hover:text-white" aria-label="Cerrar aviso">✕</button>
+        </div>
+        <p data-resumen class="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400"></p>
+        <a data-link href="{{ route('notificaciones.index') }}" class="mt-2 inline-block text-xs font-semibold text-cy-600 underline dark:text-cy-400">Ver notificación</a>
+    </div>
+
     @livewireScripts
     @stack('scripts')
     <script>
@@ -320,6 +328,34 @@
                 navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('SW no registrado', e));
             });
         }
+
+        // Notificaciones en vivo: Echo se crea en el bundle Vite (modulo deferred),
+        // por eso la suscripcion espera DOMContentLoaded (para entonces ya existe).
+        window.__notifUserId = {{ auth()->id() ?? 'null' }};
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!window.Echo || !window.__notifUserId) return;
+            try {
+                window.Echo.private('App.Models.User.' + window.__notifUserId).notification((n) => {
+                    const unread = (n && typeof n.unread === 'number') ? n.unread : null;
+                    const badge = document.getElementById('notif-badge');
+                    if (badge && unread !== null) {
+                        badge.textContent = unread;
+                        badge.classList.toggle('hidden', unread === 0);
+                    }
+                    const countEl = document.getElementById('notif-count');
+                    if (countEl && unread !== null) countEl.textContent = unread + ' sin leer';
+                    const toast = document.getElementById('notif-toast');
+                    if (toast) {
+                        const resumen = toast.querySelector('[data-resumen]');
+                        if (resumen) resumen.textContent = n.resumen || 'Tenés una notificación nueva.';
+                        const link = toast.querySelector('[data-link]');
+                        if (link) link.href = n.ticket_id ? '/tickets/' + n.ticket_id : '/notificaciones';
+                        toast.classList.remove('hidden');
+                        setTimeout(() => toast.classList.add('hidden'), 8000);
+                    }
+                });
+            } catch (e) { /* sin tiempo real: la campana se actualiza al navegar */ }
+        });
 
         const formLogout = document.getElementById('form-logout');
         formLogout?.addEventListener('submit', async (e) => {

@@ -180,6 +180,33 @@ class ReverbSeguridadTest extends TestCase
         $this->assertStringNotContainsString("Echo.channel('mapa.vivo')", $blade);
     }
 
+    public function test_notificacion_observacion_es_broadcast_sincrono_con_payload_para_el_badge(): void
+    {
+        $auditor = $this->usuario(User::ROLE_AUDITOR);
+        $ticket = \App\Models\Ticket::create([
+            'numero_orden' => 'T-NOTIF-1',
+            'clase_orden' => 'FSMA',
+            'estado_workflow' => \App\Models\Ticket::NUEVO,
+            'fecha_entrada' => now()->toDateString(),
+            'prioridad' => '24 horas',
+        ]);
+        $auditoria = \App\Models\AuditoriaTrabajo::create([
+            'ticket_id' => $ticket->id,
+            'auditor_id' => $auditor->id,
+            'resultado' => 'con_observaciones',
+            'observaciones' => 'Falta foto del antes',
+        ]);
+        $notificacion = new \App\Notifications\ObservacionTicketAuditoria($auditoria);
+
+        $this->assertInstanceOf(\Illuminate\Contracts\Broadcasting\ShouldBroadcastNow::class, $notificacion);
+        $this->assertContains('database', $notificacion->via($auditor));
+        $this->assertContains('broadcast', $notificacion->via($auditor));
+
+        $mensaje = $notificacion->toBroadcast($auditor);
+        $this->assertSame(0, $mensaje->data['unread'] ?? null);
+        $this->assertArrayHasKey('resumen', $mensaje->data);
+    }
+
     public function test_evento_gps_es_broadcast_sincrono_con_payload_de_coordenadas(): void
     {
         $evento = new NuevaPosicionGps(
