@@ -5,7 +5,7 @@ namespace App\Events;
 use App\Models\SupervisorTecnico;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -21,7 +21,7 @@ use Illuminate\Queue\SerializesModels;
  * Asi un supervisor o tecnico nunca recibe posiciones fuera de su ambito,
  * del mismo modo que el endpoint HTTP /gps/posiciones ya filtra por rol.
  */
-class NuevaPosicionGps implements ShouldBroadcast
+class NuevaPosicionGps implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 

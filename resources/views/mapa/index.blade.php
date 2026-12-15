@@ -268,6 +268,7 @@
                             <div class="flex justify-between gap-2"><dt class="text-slate-500 dark:text-slate-400">Km recorridos</dt><dd class="tabular-nums text-slate-700 dark:text-slate-200">${c.km} km</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-slate-500 dark:text-slate-400">Punto de partida</dt><dd class="text-right text-slate-700 dark:text-slate-200">${esc(partida?.calle ?? '—')}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-slate-500 dark:text-slate-400">Última sincronización</dt><dd class="text-slate-700 dark:text-slate-200">${fmtFechaHora(c.ultima_sincronizacion)}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-slate-500 dark:text-slate-400">Posición actual</dt><dd class="tabular-nums text-slate-700 dark:text-slate-200">${c.posicion_actual ? Number(c.posicion_actual.lat).toFixed(5) + ', ' + Number(c.posicion_actual.lng).toFixed(5) : '—'}</dd></div>
                         </dl>
                         <h3 class="mt-4 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Timeline de paradas</h3>
                         <ol class="mt-2 space-y-2">

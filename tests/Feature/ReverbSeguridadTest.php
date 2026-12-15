@@ -179,4 +179,28 @@ class ReverbSeguridadTest extends TestCase
         $this->assertStringContainsString('Echo.private(', $blade);
         $this->assertStringNotContainsString("Echo.channel('mapa.vivo')", $blade);
     }
+
+    public function test_evento_gps_es_broadcast_sincrono_con_payload_de_coordenadas(): void
+    {
+        $evento = new NuevaPosicionGps(
+            userId: 7,
+            nombre: 'Tecnico Vivo',
+            area: 'mantenimiento',
+            lat: -26.1650,
+            lng: -58.1550,
+            ticketId: 42,
+            tipo: 'tracking',
+            registradoAt: '2026-12-15T14:00:00-03:00',
+        );
+
+        // Sin pasar por la cola: debe emitir en el mismo request del POST GPS.
+        $this->assertInstanceOf(\Illuminate\Contracts\Broadcasting\ShouldBroadcastNow::class, $evento);
+
+        $payload = $evento->broadcastWith();
+        $this->assertSame(7, $payload['user_id']);
+        $this->assertSame(-26.1650, $payload['lat']);
+        $this->assertSame(-58.1550, $payload['lng']);
+        $this->assertSame('2026-12-15T14:00:00-03:00', $payload['registrado_at']);
+        $this->assertSame(42, $payload['ticket_id']);
+    }
 }
