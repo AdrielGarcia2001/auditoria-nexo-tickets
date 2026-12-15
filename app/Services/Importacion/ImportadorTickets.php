@@ -262,7 +262,7 @@ class ImportadorTickets
         $estadoExcel = strtoupper(trim((string) ($datos['estado'] ?? '')));
         if ($estadoExcel === 'REALIZADO') {
             $datos['estado_workflow'] = Ticket::RESUELTO;
-            $datos['resuelto_at'] = $datos['fecha_resolucion']
+            $datos['resuelto_at'] = ! empty($datos['fecha_resolucion'])
                 ? \Carbon\Carbon::parse($datos['fecha_resolucion'])->toDateTimeString()
                 : now();
         } else {

@@ -24,18 +24,34 @@
     @if ($hojas)
         <div class="rounded-2xl bg-white dark:bg-night-800 border border-slate-200 dark:border-white/10 p-6 shadow-lg">
             <h2 class="font-display font-semibold text-slate-900 dark:text-white">2. Elegí las hojas</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Seleccioná una o más hojas para importar.</p>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Marcá una o más hojas y después cargá la vista previa con el botón.</p>
             <div class="mt-3 flex flex-wrap gap-2">
                 @foreach ($hojas as $nombre => $cantidadFilas)
                     @php($esTicket = in_array($nombre, \App\Services\Importacion\ImportadorTickets::HOJAS_TICKETS, true))
                     <label class="flex items-center gap-2 rounded-full px-3 py-1.5 ring-1 transition cursor-pointer
                            {{ in_array($nombre, $hojasSeleccionadas) ? 'bg-cy-500 text-white ring-cy-500 shadow-lg shadow-cy-500/20' : ($esTicket ? 'bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10' : 'bg-slate-200 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 ring-slate-500/20') }}">
-                        <input type="checkbox" wire:model="hojasSeleccionadas" value="{{ $nombre }}"
+                        <input type="checkbox" wire:model.live="hojasSeleccionadas" value="{{ $nombre }}"
                                class="rounded text-cyan-600 dark:text-cy-400 ring-offset-night-800 focus:ring-cy-400">
                         {{ $nombre }} <span class="ml-1 text-xs opacity-70">({{ $cantidadFilas }})</span>
                         @unless($esTicket) <span class="ml-1 text-xs text-slate-500">· no es ticket</span> @endunless
                     </label>
                 @endforeach
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-200 dark:border-white/10 pt-4">
+                <button type="button"
+                        id="btn-cargar-preview"
+                        wire:click="cargarPreview"
+                        wire:loading.attr="disabled"
+                        wire:target="cargarPreview"
+                        @disabled(count($hojasSeleccionadas) === 0)
+                        class="inline-flex items-center gap-2 rounded-xl bg-cy-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-cy-500/20 hover:bg-cy-400 disabled:cursor-not-allowed disabled:opacity-40 transition-colors active:scale-95">
+                    <span wire:loading.remove wire:target="cargarPreview">👁️ Cargar vista previa de hojas seleccionadas</span>
+                    <span wire:loading wire:target="cargarPreview">⏳ Cargando vista previa…</span>
+                </button>
+                <span class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ count($hojasSeleccionadas) }} hoja(s) marcada(s)
+                </span>
             </div>
         </div>
     @endif
@@ -47,7 +63,13 @@
                 <div>
                     <h2 class="font-display font-semibold text-slate-900 dark:text-white">3. Revisá los datos</h2>
                     <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Hoja <strong class="text-slate-900 dark:text-white">{{ $hojasSeleccionadas[0] ?? '—' }}</strong>{{ count($hojasSeleccionadas) > 1 ? ' (y otras '.(count($hojasSeleccionadas)-1).')' : '' }} · {{ number_format($totalFilas, 0, ',', '.') }} filas en el Excel
+                        @if (count($hojasSeleccionadas) === 1)
+                            Hoja <strong class="text-slate-900 dark:text-white">{{ $hojasSeleccionadas[0] }}</strong>
+                        @else
+                            <strong class="text-slate-900 dark:text-white">{{ count($hojasSeleccionadas) }} hojas seleccionadas</strong>
+                            <span class="text-xs">({{ implode(', ', $hojasSeleccionadas) }})</span>
+                        @endif
+                        · {{ number_format($totalFilas, 0, ',', '.') }} filas en el Excel
                         @if ($ignoradas) · {{ $ignoradas }} fila(s) vacías o sin N° de orden ignoradas @endif
                         @if ($nuevos) · <span class="text-emerald-600 dark:text-emerald-400">{{ $nuevos }} nuevo(s)</span> @endif
                         @if ($modificados) · <span class="text-amber-600 dark:text-amber-400">{{ $modificados }} con cambios (se actualizarán)</span> @endif
@@ -64,9 +86,11 @@
                         </span>
                         <button wire:click="reiniciar" class="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-colors active:scale-95">Importar otra hoja</button>
                     @else
-                        <button wire:click="importar" wire:loading.attr="disabled" @unless(count($hojasSeleccionadas) > 0) disabled @endunless
+                        <button wire:click="importar" wire:loading.attr="disabled" wire:target="importar"
+                                id="btn-confirmar-importacion"
+                                @disabled(count($hojasSeleccionadas) === 0)
                                 class="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40 transition-colors active:scale-95">
-                            <span wire:loading.remove wire:target="importar">⬇️ Importar {{ number_format($totalFilas, 0, ',', '.') }} tickets</span>
+                            <span wire:loading.remove wire:target="importar">✅ Confirmar e importar {{ number_format($totalFilas, 0, ',', '.') }} tickets</span>
                             <span wire:loading wire:target="importar">⏳ Importando…</span>
                         </button>
                     @endif

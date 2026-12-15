@@ -74,6 +74,9 @@ class ImportadorExcel extends Component
 
     public function updatedArchivo(): void
     {
+        $this->resetValidation();
+        $this->resultado = null;
+
         $this->validate();
 
         $ruta = $this->archivo->getRealPath();
@@ -90,22 +93,97 @@ class ImportadorExcel extends Component
         try {
             $this->hojas = (array) $this->importador()->hojas($ruta);
         } catch (\Throwable $e) {
+            $this->hojas = [];
+            $this->hojasSeleccionadas = [];
             $this->addError('archivo', 'No se pudo leer el archivo: '.$e->getMessage());
             return;
         }
 
-        // Auto-seleccionar hojas de tickets; si ninguna coincide, la primera hoja
-        $hojasTicket = collect(ImportadorTickets::HOJAS_TICKETS)
-            ->filter(fn ($h) => isset($this->hojas[$h]))
-            ->keys()
-            ->all();
+        // Se preseleccionan los NOMBRES de las hojas de tickets presentes en el
+        // archivo (nunca índices posicionales). Si no hay ninguna reconocida se
+        // propone la primera hoja, y el usuario decide con el botón de preview.
+        $this->hojasSeleccionadas = $this->hojasDeTickets();
 
-        $this->hojasSeleccionadas = $hojasTicket !== []
-            ? $hojasTicket
-            : ([array_key_first($this->hojas) ?? null]);
-        $this->hojasSeleccionadas = array_values(array_filter($this->hojasSeleccionadas));
+        $this->prepararPreview($ruta);
+    }
 
+    /**
+     * Hojas que se marcan por defecto: primero las reconocidas como tickets y,
+     * si el archivo no tiene ninguna, la primera hoja disponible.
+     *
+     * @return array<int, string>
+     */
+    private function hojasDeTickets(): array
+    {
+        $tickets = array_values(array_filter(
+            ImportadorTickets::HOJAS_TICKETS,
+            fn (string $hoja): bool => array_key_exists($hoja, $this->hojas),
+        ));
+
+        if ($tickets !== []) {
+            return $tickets;
+        }
+
+        $primera = array_key_first($this->hojas);
+
+        return $primera !== null ? [(string) $primera] : [];
+    }
+
+    /**
+     * Normaliza la selección: solo nombres reales de hoja del archivo, sin
+     * duplicados y sin índices numéricos heredados de versiones anteriores.
+     *
+     * @return array<int, string>
+     */
+    private function hojasSeleccionadasValidas(): array
+    {
+        $validas = [];
+
+        foreach ($this->hojasSeleccionadas as $hoja) {
+            $nombre = trim((string) $hoja);
+
+            if ($nombre === '' || in_array($nombre, $validas, true)) {
+                continue;
+            }
+
+            if (array_key_exists($nombre, $this->hojas)) {
+                $validas[] = $nombre;
+            }
+        }
+
+        return $validas;
+    }
+
+    /**
+     * Botón "Cargar vista previa de hojas seleccionadas": lee únicamente las
+     * hojas marcadas y deja listo el botón de confirmación.
+     */
+    public function cargarPreview(): void
+    {
         $this->resultado = null;
+        $this->resetValidation();
+
+        if (! $this->hashArchivo) {
+            $this->addError('archivo', 'Primero subí un archivo .xlsx.');
+            return;
+        }
+
+        $this->hojasSeleccionadas = $this->hojasSeleccionadasValidas();
+
+        if ($this->hojasSeleccionadas === []) {
+            $this->limpiarPreview();
+            $this->addError('archivo', 'Marcá al menos una hoja válida para cargar la vista previa.');
+            return;
+        }
+
+        $ruta = $this->archivo?->getRealPath();
+
+        if (! $ruta || ! is_file($ruta)) {
+            $this->resetArchivo();
+            $this->addError('archivo', 'El archivo ya no está disponible, subilo de nuevo.');
+            return;
+        }
+
         $this->prepararPreview($ruta);
     }
 
@@ -135,20 +213,20 @@ class ImportadorExcel extends Component
         if (count($this->hojasSeleccionadas) > 0) {
             $this->prepararPreview($ruta);
         } else {
-            $this->columnas = [];
-            $this->filas = [];
-            $this->totalFilas = 0;
-            $this->filasMostradas = 0;
-            $this->tokenPreview = null;
+            $this->limpiarPreview();
         }
     }
 
     public function importar(): void
     {
+        $this->hojasSeleccionadas = $this->hojasSeleccionadasValidas();
+
         if (count($this->hojasSeleccionadas) === 0 || ! $this->hashArchivo) {
+            $this->addError('archivo', 'Marcá al menos una hoja válida antes de importar.');
             return;
         }
 
+        $this->resetValidation();
         $this->importando = true;
 
         try {
@@ -166,7 +244,13 @@ class ImportadorExcel extends Component
                     return;
                 }
 
-                $datos = $this->importador()->parsear($ruta, $hoja);
+                try {
+                    $datos = $this->importador()->parsear($ruta, $hoja);
+                } catch (\Throwable $e) {
+                    $todosFallidos[] = 'Hoja '.$hoja.': '.$e->getMessage();
+                    continue;
+                }
+
                 $filas = $datos['filas'] ?? [];
                 $totalFilasProcesadas += count($filas);
 
@@ -244,6 +328,7 @@ class ImportadorExcel extends Component
             $this->sinCambios = $totalSinCambios;
 
             @unlink($this->rutaDatos());
+            $this->tokenPreview = null;
         } catch (\Throwable $e) {
             report($e);
             $this->addError('archivo', 'Error al importar: '.$e->getMessage());
@@ -298,18 +383,53 @@ class ImportadorExcel extends Component
 
     private function prepararPreview(string $ruta): void
     {
-        try {
-            $parseo = $this->importador()->parsear($ruta, (string) ($this->hojasSeleccionadas[0] ?? ''));
-        } catch (\Throwable $e) {
-            $this->addError('archivo', $e->getMessage());
+        $columnas = [];
+        $filas = [];
+        $ignoradas = 0;
+        $errores = [];
+
+        foreach ($this->hojasSeleccionadas as $hoja) {
+            $nombre = (string) $hoja;
+
+            if (! array_key_exists($nombre, $this->hojas)) {
+                continue;
+            }
+
+            try {
+                $parseo = $this->importador()->parsear($ruta, $nombre);
+            } catch (\Throwable $e) {
+                $errores[] = $e->getMessage();
+                continue;
+            }
+
+            if ($columnas === []) {
+                $columnas = $parseo['columnas'];
+            }
+
+            $ignoradas += $parseo['ignoradas'];
+
+            foreach ($parseo['filas'] as $fila) {
+                $filas[] = $fila;
+            }
+        }
+
+        if ($columnas === []) {
+            $this->limpiarPreview();
+            $this->addError(
+                'archivo',
+                $errores[0] ?? 'No se pudieron leer las hojas seleccionadas. Revisá el archivo e intentá de nuevo.'
+            );
+
             return;
         }
 
-        $this->columnas = $parseo['columnas'];
-        $this->totalFilas = count($parseo['filas']);
-        $this->ignoradas = $parseo['ignoradas'];
-        $this->duplicados = collect($parseo['filas'])->where('_duplicado', true)->count();
-        $this->filas = array_slice($parseo['filas'], 0, self::MAX_PREVIEW);
+        $this->resetValidation('archivo');
+
+        $this->columnas = $columnas;
+        $this->totalFilas = count($filas);
+        $this->ignoradas = $ignoradas;
+        $this->duplicados = collect($filas)->where('_duplicado', true)->count();
+        $this->filas = array_slice($filas, 0, self::MAX_PREVIEW);
         $this->filasMostradas = count($this->filas);
 
         $this->tokenPreview = $this->tokenPreview ?: bin2hex(random_bytes(16));
@@ -320,13 +440,25 @@ class ImportadorExcel extends Component
         file_put_contents(
             $this->rutaDatos(),
             json_encode([
-                'filas' => $parseo['filas'],
-                'hoja' => ($this->hojasSeleccionadas[0] ?? null),
+                'filas' => $filas,
+                'hojas' => array_values($this->hojasSeleccionadas),
                 'usuario_id' => auth()->id(),
             ], JSON_UNESCAPED_UNICODE)
         );
 
         $this->limpiarPreviewsViejos();
+    }
+
+    /** Deja el componente sin vista previa (sin tocar el archivo subido). */
+    private function limpiarPreview(): void
+    {
+        $this->columnas = [];
+        $this->filas = [];
+        $this->totalFilas = 0;
+        $this->filasMostradas = 0;
+        $this->ignoradas = 0;
+        $this->duplicados = 0;
+        $this->tokenPreview = null;
     }
 
     private function rutaDatos(): string
