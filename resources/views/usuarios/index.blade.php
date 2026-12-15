@@ -141,12 +141,12 @@
 
                                         {{-- modal: desactivar temporalmente --}}
                                         <template x-if="modal === 'desactivar'">
-                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="modal = null">
-                                                <form method="POST" action="{{ route('usuarios.desactivar', $cuenta) }}" class="w-full max-w-md rounded-2xl bg-white p-5 text-left shadow-xl dark:bg-night-800">
+                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="modal = null">
+                                                <form method="POST" action="{{ route('usuarios.desactivar', $cuenta) }}" class="w-full max-w-md max-h-[90vh] overflow-y-auto whitespace-normal break-words text-left rounded-2xl bg-white p-5 shadow-xl dark:bg-night-800">
                                                     @csrf
                                                     <h3 class="font-display text-lg font-bold text-slate-900 dark:text-white">Desactivar a {{ $cuenta->name }}</h3>
-                                                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">No podrá ingresar y su sesión se cierra en el próximo uso. Podés reactivarlo cuando quieras.</p>
-                                                    <label class="mb-1.5 mt-4 block text-sm font-medium text-slate-600 dark:text-slate-300" for="motivo-desactivar-{{ $cuenta->id }}">Motivo</label>
+                                                    <p class="mt-1 whitespace-normal text-sm text-slate-500 dark:text-slate-400">No podrá ingresar y su sesión se cierra en el próximo uso. Podés reactivarlo cuando quieras.</p>
+                                                    <label class="mb-1.5 mt-4 block whitespace-normal text-sm font-medium text-slate-600 dark:text-slate-300" for="motivo-desactivar-{{ $cuenta->id }}">Motivo</label>
                                                     <input id="motivo-desactivar-{{ $cuenta->id }}" type="text" name="motivo" required maxlength="255" placeholder="Ej.: licencia, vacaciones…" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 focus:outline-none focus:ring-1 focus:ring-cy-400">
                                                     <div class="mt-5 flex justify-end gap-2">
                                                         <button type="button" @click="modal = null" class="rounded-lg bg-slate-100 dark:bg-white/5 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10">Cancelar</button>
@@ -158,12 +158,12 @@
 
                                         {{-- modal: baja definitiva --}}
                                         <template x-if="modal === 'baja'">
-                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="modal = null">
-                                                <form method="POST" action="{{ route('usuarios.baja', $cuenta) }}" class="w-full max-w-md rounded-2xl bg-white p-5 text-left shadow-xl dark:bg-night-800">
+                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="modal = null">
+                                                <form method="POST" action="{{ route('usuarios.baja', $cuenta) }}" class="w-full max-w-md max-h-[90vh] overflow-y-auto whitespace-normal break-words text-left rounded-2xl bg-white p-5 shadow-xl dark:bg-night-800">
                                                     @csrf
                                                     <h3 class="font-display text-lg font-bold text-slate-900 dark:text-white">Baja definitiva de {{ $cuenta->name }}</h3>
-                                                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">La persona ya no pertenece a la organización: no podrá ingresar ni recibir nuevas asignaciones. **Su historial (tickets, fotos, auditorías) se conserva.**</p>
-                                                    <label class="mb-1.5 mt-4 block text-sm font-medium text-slate-600 dark:text-slate-300" for="motivo-baja-{{ $cuenta->id }}">Motivo (obligatorio)</label>
+                                                    <p class="mt-1 whitespace-normal text-sm text-slate-500 dark:text-slate-400">La persona ya no pertenece a la organización: no podrá ingresar ni recibir nuevas asignaciones. <strong>Su historial (tickets, fotos, auditorías) se conserva.</strong></p>
+                                                    <label class="mb-1.5 mt-4 block whitespace-normal text-sm font-medium text-slate-600 dark:text-slate-300" for="motivo-baja-{{ $cuenta->id }}">Motivo (obligatorio)</label>
                                                     <input id="motivo-baja-{{ $cuenta->id }}" type="text" name="motivo" required maxlength="255" placeholder="Ej.: dejó la empresa" class="w-full rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white focus:border-cy-600 focus:outline-none focus:ring-1 focus:ring-cy-400">
                                                     <div class="mt-5 flex justify-end gap-2">
                                                         <button type="button" @click="modal = null" class="rounded-lg bg-slate-100 dark:bg-white/5 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10">Cancelar</button>
@@ -175,11 +175,11 @@
 
                                         {{-- modal: reincorporar --}}
                                         <template x-if="modal === 'reincorporar'">
-                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="modal = null">
-                                                <form method="POST" action="{{ route('usuarios.reincorporar', $cuenta) }}" class="w-full max-w-md rounded-2xl bg-white p-5 text-left shadow-xl dark:bg-night-800">
+                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="modal = null">
+                                                <form method="POST" action="{{ route('usuarios.reincorporar', $cuenta) }}" class="w-full max-w-md max-h-[90vh] overflow-y-auto whitespace-normal break-words text-left rounded-2xl bg-white p-5 shadow-xl dark:bg-night-800">
                                                     @csrf
                                                     <h3 class="font-display text-lg font-bold text-slate-900 dark:text-white">Reincorporar a {{ $cuenta->name }}</h3>
-                                                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">La cuenta vuelve a estar activa: podrá ingresar y recibir nuevas asignaciones. Su historial anterior se conserva tal cual. La operación queda auditada.</p>
+                                                    <p class="mt-1 whitespace-normal text-sm text-slate-500 dark:text-slate-400">La cuenta vuelve a estar activa: podrá ingresar y recibir nuevas asignaciones. Su historial anterior se conserva tal cual. La operación queda auditada.</p>
                                                     <div class="mt-5 flex justify-end gap-2">
                                                         <button type="button" @click="modal = null" class="rounded-lg bg-slate-100 dark:bg-white/5 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10">Cancelar</button>
                                                         <button type="submit" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900">Reincorporar</button>
@@ -190,13 +190,13 @@
 
                                         {{-- modal: eliminar (solo sin historial; el servidor lo verifica) --}}
                                         <template x-if="modal === 'eliminar'">
-                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" @click.self="modal = null">
-                                                <form method="POST" action="{{ route('usuarios.eliminar', $cuenta) }}" class="w-full max-w-md rounded-2xl bg-white p-5 text-left shadow-xl dark:bg-night-800">
+                                            <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="modal = null">
+                                                <form method="POST" action="{{ route('usuarios.eliminar', $cuenta) }}" class="w-full max-w-md max-h-[90vh] overflow-y-auto whitespace-normal break-words text-left rounded-2xl bg-white p-5 shadow-xl dark:bg-night-800">
                                                     @csrf
                                                     @method('DELETE')
                                                     <h3 class="font-display text-lg font-bold text-red-600 dark:text-red-400">Eliminar a {{ $cuenta->name }}</h3>
-                                                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Se elimina <strong>definitivamente</strong>, junto con sus invitaciones pendientes. Solo procede si la cuenta no tiene historial operativo: si lo tiene, el sistema lo bloquea y deberás usar Desactivar o Baja definitiva. Esta acción queda registrada en auditoría.</p>
-                                                    <label class="mt-4 flex cursor-pointer items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                                                    <p class="mt-1 whitespace-normal text-sm text-slate-500 dark:text-slate-400">Se elimina <strong>definitivamente</strong>, junto con sus invitaciones pendientes. Solo procede si la cuenta no tiene historial operativo: si lo tiene, el sistema lo bloquea y deberás usar Desactivar o Baja definitiva. Esta acción queda registrada en auditoría.</p>
+                                                    <label class="mt-4 flex cursor-pointer items-start gap-2 whitespace-normal text-sm text-slate-600 dark:text-slate-300">
                                                         <input type="checkbox" x-model="entiendo" class="mt-0.5 rounded border-slate-300">
                                                         <span>Entiendo que es irreversible y que solo aplica a cuentas de prueba o cargadas por error.</span>
                                                     </label>
