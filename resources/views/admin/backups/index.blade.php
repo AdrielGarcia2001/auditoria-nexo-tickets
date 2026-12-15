@@ -314,10 +314,10 @@
                                 <div>
                                     <div class="flex justify-between">
                                         <span class="font-medium text-slate-900 dark:text-white">Tickets y relaciones</span>
-                                        <span class="text-xs text-slate-500 dark:text-slate-400">{{ \App\Models\Ticket::count() }} registros</span>
+                                        <span class="text-xs text-slate-500 dark:text-slate-400">{{ \App\Models\Ticket::count() }} registros {{ \App\Models\ImportacionExcel::count() > 0 ? '· ' . \App\Models\ImportacionExcel::count() . ' importaciones' : '' }}</span>
                                     </div>
                                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                        Elimina tickets, asignaciones, comentarios, fotos, historial, consumibles y auditorías de trabajos.
+                                        Elimina tickets, importaciones de Excel, asignaciones, comentarios, fotos, historial, consumibles y auditorías de trabajos.
                                     </p>
                                 </div>
                             </label>
@@ -399,11 +399,13 @@
 
                         <div class="mt-6 pt-4 border-t border-slate-200 dark:border-white/10">
                             <div class="flex items-start gap-3 mb-3">
-                                <input type="text" name="confirmar" id="confirmar-reiniciar" x-model="confirmar"
+                                <input type="text" name="confirmar" id="confirmar-reiniciar"
+                                       x-model="confirmar"
+                                       @input="confirmar = $event.target.value.trim().toUpperCase()"
                                        placeholder="Escribe CONFIRMAR"
                                        class="flex-1 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-900 dark:text-white uppercase tracking-wider focus:border-cy-600 dark:focus:border-cy-400 focus:outline-none focus:ring-1 focus:ring-cy-400">
                             </div>
-                            <p class="text-xs text-red-500 dark:text-red-400 mb-4">
+                            <p x-show="confirmar !== 'CONFIRMAR'" class="text-xs text-red-500 dark:text-red-400 mb-4">
                                 Debes escribir exactamente <code class="font-mono">CONFIRMAR</code> para habilitar la acción.
                             </p>
 

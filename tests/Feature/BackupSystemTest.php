@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Backup;
+use App\Models\ImportacionExcel;
 use App\Models\RegistroGps;
 use App\Models\Sitio;
 use App\Models\Ticket;
@@ -288,5 +289,74 @@ class BackupSystemTest extends TestCase
         $this->assertSame($ticketsAntes, Ticket::count(), 'Los tickets no debieron eliminarse');
         $this->assertSame($sitiosAntes, Sitio::count(), 'Los sitios no debieron eliminarse');
         $this->assertSame($adminsAntes, User::where('role', User::ROLE_ADMIN)->count(), 'Los administradores no debieron eliminarse');
+    }
+
+    // =========================================================================
+    // 5. LIMPIEZA DE IMPORTACIONES DE EXCEL EN REINICIO SELECTIVO
+    // =========================================================================
+
+    public function test_reinicio_selectivo_tickets_y_gps_elimina_importaciones_excel(): void
+    {
+        Storage::fake('local');
+
+        $admin = $this->makeUser(User::ROLE_ADMIN);
+        $this->actingAs($admin);
+
+        // Crear datos de prueba: ticket y registro GPS
+        $this->crearSitioYTicket('T-IMP-001');
+
+        $tecnico = $this->makeUser(User::ROLE_TECNICO);
+        RegistroGps::create([
+            'user_id' => $tecnico->id,
+            'ticket_id' => null,
+            'tipo' => 'tracking',
+            'lat' => -26.2,
+            'lng' => -58.8,
+            'registrado_at' => now(),
+        ]);
+
+        // Crear una importación de Excel de prueba
+        ImportacionExcel::create([
+            'nombre_archivo' => 'prueba_importacion.xlsx',
+            'hash_archivo' => 'hash_prueba_123',
+            'usuario_id' => $admin->id,
+            'total_filas' => 10,
+            'importados' => 5,
+            'importado_at' => now(),
+        ]);
+
+        $ticketsAntes   = Ticket::count();
+        $importacionesAntes = ImportacionExcel::count();
+        $registrosGpsAntes = RegistroGps::count();
+
+        $this->assertGreaterThan(0, $ticketsAntes);
+        $this->assertGreaterThan(0, $importacionesAntes);
+        $this->assertGreaterThan(0, $registrosGpsAntes);
+
+        // Ejecutar reinicio selectivo con módulos tickets y registros_gps, con CONFIRMAR
+        $this->post(route('admin.backups.reiniciar'), [
+            'modo' => 'selectivo',
+            'confirmar' => 'CONFIRMAR',
+            'modulos' => ['tickets', 'registros_gps'],
+        ])->assertSessionHas('exito');
+
+        // Verificar respaldo preventivo
+        $this->assertTrue(
+            Backup::where('tipo', 'pre-reinicio')->exists(),
+            'Debería haberse creado un respaldo preventivo pre-reinicio'
+        );
+
+        // Verificar que tickets y relaciones se eliminaron
+        $this->assertSame(0, Ticket::count(), 'Los tickets debieron eliminarse');
+
+        // Verificar que importaciones de Excel se eliminaron
+        $this->assertSame(0, ImportacionExcel::count(), 'Las importaciones de Excel debieron eliminarse');
+
+        // Verificar que registros GPS se eliminaron
+        $this->assertSame(0, RegistroGps::count(), 'Los registros GPS debieron eliminarse');
+
+        // Verificar que sitios y administradores se conservaron
+        $this->assertSame(Sitio::count(), Sitio::count(), 'Los sitios debieron conservarse');
+        $this->assertSame(1, User::where('role', User::ROLE_ADMIN)->count(), 'El administrador debieron conservarse');
     }
 }

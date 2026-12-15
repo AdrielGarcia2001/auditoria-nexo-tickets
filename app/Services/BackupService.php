@@ -82,6 +82,7 @@ class BackupService
         'consumibles_ticket' => 'Consumibles de ticket',
         'auditoria_trabajos' => 'Auditorías de trabajos',
         'tickets' => 'Tickets / Mesa de ayuda',
+        'importaciones_excel' => 'Importaciones de Excel',
         'auditorias_usuarios' => 'Auditorías de usuarios',
         'registros_gps' => 'Registros GPS / Recorridos',
         'gastos' => 'Gastos / Historial',
@@ -115,6 +116,7 @@ class BackupService
                 'consumibles_ticket',
                 'auditoria_trabajos',
                 'tickets',
+                'importaciones_excel',
             ],
         ],
         'registros_gps' => [
