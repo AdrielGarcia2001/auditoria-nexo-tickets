@@ -40,9 +40,7 @@ class MapaController extends Controller
 
         $grupos = [];
         foreach ($tickets as $ticket) {
-            $tecnicos = $ticket->tecnicos
-                ->sortBy(fn ($t) => optional($t->pivot->created_at)->timestamp ?? 0)
-                ->values();
+            $tecnicos = $ticket->tecnicos->values();
 
             if ($areaFiltro) {
                 $tecnicos = $tecnicos->filter(fn ($t) => $t->area === $areaFiltro)->values();

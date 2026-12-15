@@ -51,6 +51,7 @@ class MapaDatosTest extends TestCase
 
     public function test_admin_ve_cuadrilla_conductor_y_acompanante_y_rutas(): void
     {
+        $this->travelTo(now()->startOfDay()->addHours(12));
         $admin = $this->usuario(User::ROLE_ADMIN);
         $sitio = Sitio::create([
             'nombre' => 'Sitio Central',

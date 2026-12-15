@@ -124,7 +124,9 @@ class Ticket extends Model
     {
         return $this->belongsToMany(User::class, 'ticket_asignaciones', 'ticket_id', 'tecnico_id')
             ->withPivot('asignado_por')
-            ->withTimestamps();
+            ->withTimestamps()
+            ->orderByPivot('created_at')
+            ->orderByPivot('id');
     }
 
     /** Comentarios del sistema (usuarios). */

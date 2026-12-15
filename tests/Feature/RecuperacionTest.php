@@ -105,11 +105,12 @@ class RecuperacionTest extends TestCase
     public function test_usuario_desactivado_temporal_no_puede_solicitar_recuperacion(): void
     {
         Mail::fake();
+        $admin = $this->admin();
 
         $usuario = $this->tecnico([
             'activo' => false,
             'estado_cuenta' => User::ESTADO_DESACTIVADA_TEMPORAL,
-            'desactivado_por' => 1,
+            'desactivado_por' => $admin->id,
         ]);
 
         $this->post(route('password.solicitar'), [
@@ -122,11 +123,12 @@ class RecuperacionTest extends TestCase
     public function test_usuario_baja_definitiva_no_puede_solicitar_recuperacion(): void
     {
         Mail::fake();
+        $admin = $this->admin();
 
         $usuario = $this->tecnico([
             'activo' => false,
             'estado_cuenta' => User::ESTADO_BAJA_DEFINITIVA,
-            'desactivado_por' => 1,
+            'desactivado_por' => $admin->id,
         ]);
 
         $this->post(route('password.solicitar'), [

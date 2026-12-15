@@ -194,8 +194,10 @@ class DocumentacionResolutoresTest extends TestCase
         $t1->update(['name' => 'Tecnico Uno']);
         $t2 = $this->usuario(User::ROLE_TECNICO);
         $t2->update(['name' => 'Tecnico Dos']);
+        $this->travelTo(now()->startOfDay()->addHours(10));
         TicketAsignacion::create(['ticket_id' => $ticket->id, 'tecnico_id' => $t1->id]);
         TicketAsignacion::create(['ticket_id' => $ticket->id, 'tecnico_id' => $t2->id]);
+        $this->travelBack();
 
         app(FlujoTicketService::class)->resolver($ticket->fresh(), $sup, 'resuelto ok');
 

@@ -191,7 +191,7 @@ class AuditorPerfilTest extends TestCase
         $this->assertSame(Ticket::NUEVO, $ticket->fresh()->estado_workflow);
     }
 
-    public function test_auditor_no_puede_importar_exportar_ni_administrar(): void
+    public function test_auditor_no_puede_importar_exportar_ni_administrar_pero_puede_ver_gps(): void
     {
         $auditor = $this->usuario(User::ROLE_AUDITOR);
         $supervisor = $this->usuario(User::ROLE_SUPERVISOR);
@@ -201,7 +201,7 @@ class AuditorPerfilTest extends TestCase
         $this->actingAs($auditor)->get(route('gastos.index'))->assertForbidden();
         $this->actingAs($auditor)->get(route('usuarios.index'))->assertForbidden();
         $this->actingAs($auditor)->get(route('usuarios.zonas', $supervisor))->assertForbidden();
-        $this->actingAs($auditor)->get(route('gps.posiciones'))->assertForbidden();
+        $this->actingAs($auditor)->get(route('gps.posiciones'))->assertOk();
     }
 
     public function test_auditor_registra_auditoria_valida_sin_tocar_el_ticket(): void

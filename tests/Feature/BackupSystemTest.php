@@ -120,7 +120,7 @@ class BackupSystemTest extends TestCase
 
         $backup = Backup::where('tipo', 'manual')
             ->where('comprimido', false)
-            ->latest()
+            ->latest('creado_en')
             ->first();
 
         $this->assertNotNull($backup);
@@ -153,7 +153,7 @@ class BackupSystemTest extends TestCase
 
         $backup = Backup::where('tipo', 'manual')
             ->where('comprimido', true)
-            ->latest()
+            ->latest('creado_en')
             ->first();
 
         $this->assertNotNull($backup);
@@ -202,7 +202,7 @@ class BackupSystemTest extends TestCase
             'comprimido' => '0',
         ])->assertSessionHas('exito');
 
-        $backup = Backup::where('tipo', 'manual')->latest()->first();
+        $backup = Backup::where('tipo', 'manual')->latest('creado_en')->first();
         $this->assertNotNull($backup, 'El backup manual debe existir');
         $nombreArchivo = $backup->nombre_archivo;
 
